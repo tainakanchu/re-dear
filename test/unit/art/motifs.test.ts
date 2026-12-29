@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { motifById, motifs, type Motif } from "../../../src/art/motifs.ts";
+import { palette } from "../../../src/art/palette.ts";
+import type { PathShape, Shape } from "../../../src/art/scene.ts";
+
+const paths = (shapes: readonly Shape[]): PathShape[] =>
+  shapes.flatMap((shape) => (shape.kind === "path" ? [shape] : shape.kind === "text" ? [] : paths(shape.shapes)));
+
+const all = Object.entries<Motif>(motifs);
+
+describe("motifs", () => {
+  it.each(all)("%s keeps to the palette and has readable paths", (_, { ground, year, shapes }) => {
+    const tones: string[] = Object.values(palette);
+    expect(tones).toContain(ground);
+    expect(tones).toContain(year);
+    const drawn = paths(shapes);
+    expect(drawn.length).toBeGreaterThan(5);
+    for (const { d, fill, stroke } of drawn) {
+      expect(d).toMatch(/^M-?[\d.]+ ?-?[\d.]+[MLHVCSQTAZmlhvcsqtaz\d\s.,-]*$/);
+      for (const tone of [fill, stroke]) if (tone !== undefined) expect(tones).toContain(tone);
+      expect(fill ?? stroke).toBeDefined();
+    }
+  });
+
+  it("contain no lettering", () => {
+    const kinds = (shapes: readonly Shape[]): string[] =>
+      shapes.flatMap((shape) => [shape.kind, ...("shapes" in shape ? kinds(shape.shapes) : [])]);
+    for (const [, { shapes }] of all) expect(kinds(shapes)).not.toContain("text");
+  });
+
+  it("fall back to the envelope for an unknown drawing", () => {
+    expect(motifById("rabbit")).toBe(motifs.rabbit);
+    for (const id of ["tram", "", "toString"]) expect(motifById(id)).toBe(motifs.envelope);
+  });
+});

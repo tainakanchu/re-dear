@@ -1,0 +1,60 @@
+import { useMemo, type CSSProperties } from "react";
+import { shows } from "../../shared/data.ts";
+import { imageSize } from "../art/letter.ts";
+import { text } from "../text.ts";
+import { letter } from "./letter/letter.ts";
+import { Preview } from "./letter/Preview.tsx";
+import { listedItem } from "./shows.ts";
+import { useValue } from "./value.ts";
+
+const { cover } = text;
+
+/** Each sentence starts on a line of its own; the breakup letter is not torn apart at the end of one. */
+const intro = cover.intro.replace("分手信", "分\u2060手\u2060信").split(/(?<=。)/);
+
+/** Three stamps for the letter shown before anything is chosen; the drawings that go best together come first. */
+const sample = ["envelope", "road", "rabbit", "lips", "car", "cloud"]
+  .flatMap(
+    (motif) =>
+      shows.map(({ id }) => listedItem(id)).find((item) => item.region === "TW" && item.tour?.motif === motif) ?? [],
+  )
+  .slice(0, 3)
+  .sort((a, b) => a.date.localeCompare(b.date));
+
+/** The first screen, composed like a record sleeve: a wide frame, few words, one picture. */
+export function Cover() {
+  const { options, missing } = useValue(letter);
+  const shown = useMemo(() => {
+    if (missing === "stamp") return { ...options, items: sample, design: "stamps" as const };
+    return missing === "photo" ? { ...options, design: "stamps" as const } : options;
+  }, [options, missing]);
+  const { width, height } = imageSize(shown.size);
+  return (
+    <header className="cover">
+      <p className="cover-note">{cover.unofficial}</p>
+      <div className="cover-words">
+        <h1>
+          <span className="cover-title">
+            {cover.title}
+            <span className="cover-by-hand" lang="en">
+              {cover.titleByHand}
+            </span>
+          </span>
+          <span className="cover-subtitle">{cover.subtitle}</span>
+        </h1>
+        <p className="cover-intro">
+          {intro.map((sentence) => (
+            <span key={sentence}>{sentence}</span>
+          ))}
+        </p>
+        <p className="cover-how">{cover.how}</p>
+        <a className="button" href="#picker">
+          {cover.start}
+        </a>
+      </div>
+      <div className="cover-letter" style={{ "--ratio": width / height } as CSSProperties}>
+        <Preview options={shown} label={missing === "stamp" ? cover.sampleAlt : text.image.previewAlt} />
+      </div>
+    </header>
+  );
+}

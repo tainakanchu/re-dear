@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { layoutNights } from "../../../src/art/nights.ts";
+import { measure, nights, widthOf } from "./fixtures.ts";
+
+const story = { x: 100, y: 494, w: 880, h: 926 };
+const feed = { x: 100, y: 334, w: 880, h: 692 };
+const COUNTS = [1, 2, 6, 7, 12, 13, 18, 30, 45, 60, 90, 150, 400];
+
+describe("layoutNights", () => {
+  it.each(COUNTS)("keeps %i nights on the paper, in readable type", (count) => {
+    for (const area of [story, feed]) {
+      const { lines, rules, height } = layoutNights(nights(count), area, measure);
+      expect(height).toBeLessThanOrEqual(area.h);
+      for (const { text, size, x, y, maxWidth = Infinity } of lines) {
+        expect(size).toBeGreaterThanOrEqual(26);
+        expect(x).toBeGreaterThanOrEqual(area.x);
+        expect(x + Math.min(maxWidth, widthOf(text, size))).toBeLessThanOrEqual(area.x + area.w + 0.5);
+        expect(rules).toContain(y);
+        // Squeezed at most as much as handwriting can take.
+        expect(widthOf(text, size) * 0.85).toBeLessThan(maxWidth);
+      }
+    }
+  });
+
+  it("leaves no night out: each one appears with its year and city", () => {
+    for (const area of [story, feed]) {
+      for (const count of COUNTS) {
+        const items = nights(count);
+        const byYear = new Map<string, string>();
+        let year = "";
+        // Read the way a person does: down each column, or line by line.
+        for (const { text } of layoutNights(items, area, measure).lines) {
+          if (/^20\d\d$/.test(text)) year = text;
+          byYear.set(year, `${byYear.get(year) ?? ""} ${text}`);
+        }
+        for (const { date, city } of items) expect(byYear.get(date.slice(0, 4)), `${count}: ${date}`).toContain(city);
+      }
+    }
+  });
+
+  it("gives every date as long as there is room", () => {
+    const items = nights(45);
+    const written = layoutNights(items, story, measure).lines.map(({ text }) => text).join(" ");
+    const complete = items.filter(({ date }) => date.length === 10);
+    expect(complete.length).toBeGreaterThan(40);
+    for (const { date } of complete) expect(written).toContain(date.slice(5).split("-").map(Number).join("."));
+  });
+
+  it("writes only as much of a date as the visitor remembers", () => {
+    const own = (date: string, city: string) => ({ id: date, date, city, place: "学園祭ライブ" });
+    const items = [own("2018", "台北"), own("2019-05", "大阪"), own("2019-11-04", ""), own("2022", "")];
+    const { lines } = layoutNights(items, story, measure);
+    const rows = [...new Set(lines.map(({ y }) => y))];
+    expect(rows.map((row) => lines.filter(({ y }) => y === row).map(({ text }) => text))).toEqual([
+      ["2018", "台北", "学園祭ライブ"],
+      ["2019", "5月", "大阪", "学園祭ライブ"],
+      ["11.4", "学園祭ライブ"],
+      ["2022", "学園祭ライブ"],
+    ]);
+    // The columns stay where they are, with or without a date.
+    const edges = (word: string) => new Set(lines.filter(({ text }) => text === word).map(({ x }) => x));
+    expect(edges("学園祭ライブ").size).toBe(1);
+  });
+
+  it("wastes no room on a column that nobody fills", () => {
+    const [year, place] = layoutNights([{ id: "a", date: "2018", city: "", place: "学園祭ライブ" }], story, measure).lines;
+    expect(place!.x).toBeLessThan(year!.x + widthOf(year!.text, year!.size) + year!.size);
+  });
+
+  it("keeps stray spaces out of a crowded list too", () => {
+    for (const count of [90, 150]) {
+      const written = layoutNights(nights(count), feed, measure).lines.map(({ text }) => text);
+      for (const text of written) expect(text).toBe(text.trim());
+    }
+    expect(layoutNights(nights(90), story, measure).lines.map(({ text }) => text).join("|")).toMatch(/\d月/);
+  });
+
+  it("is empty without nights", () => {
+    expect(layoutNights([], story, measure)).toEqual({ lines: [], rules: [], height: 0 });
+  });
+});

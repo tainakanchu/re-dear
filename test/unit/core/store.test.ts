@@ -1,0 +1,148 @@
+import { describe, expect, it, vi } from "vitest";
+import { checkOwnShow, type OwnShowInput } from "../../../src/lib/own.ts";
+import { memoryStorage, type StorageLike } from "../../../src/lib/storage.ts";
+import { createStore, STORAGE_KEY } from "../../../src/state/store.ts";
+
+const known = new Set(["a", "b", "c"]);
+const open = (storage: StorageLike = memoryStorage()) =>
+  createStore({ storage, isShow: (id) => known.has(id) });
+const campus = { date: "2019-05-04", title: "校園演唱會", city: "台中", motif: "campus" } as const;
+
+describe("store", () => {
+  it("keeps the order shows were put on and remembers everything but the filters", () => {
+    const storage = memoryStorage();
+    const store = open(storage);
+    store.toggle("b");
+    store.setMany(["a", "b", "nope"], true);
+    store.addOwn(campus);
+    store.setName("甜".repeat(30));
+    store.setEra("x");
+    store.toggleFestivalYear(2023);
+    store.setDesign("letter");
+    store.setSize("feed");
+    store.setFilters({ query: "tai" });
+    const reopened = open(storage).getState();
+    expect(reopened).toEqual({ ...store.getState(), filters: { query: "", door: "tw", area: null, onlySelected: false } });
+    expect([reopened.shows, reopened.design, reopened.size]).toEqual([["b", "a"], "letter", "feed"]);
+    expect(reopened.name).toHaveLength(20);
+    store.toggle("b");
+    expect(store.getState().shows).toEqual(["a"]);
+  });
+
+  it("adds, edits and refuses own shows", () => {
+    const store = open();
+    const id = store.addOwn({ ...campus, title: "  校園   演唱會 " });
+    expect(id).toMatch(/^own-[0-9a-z]+$/);
+    expect(store.addOwn(campus)).not.toBe(id);
+    expect(store.getState().own[0]).toEqual({ id, ...campus, title: "校園 演唱會" });
+    expect(store.addOwn({ ...campus, title: " " })).toBeNull();
+    expect(store.editOwn(id ?? "", { ...campus, city: "" })).toBe(true);
+    expect(store.editOwn(id ?? "", { ...campus, date: "" })).toBe(false);
+    expect(store.editOwn("own-none", campus)).toBe(false);
+    expect(store.getState().own[0]?.city).toBe("");
+    store.toggle(id ?? "");
+    expect([store.getState().own.length, store.getState().shows]).toEqual([2, []]);
+  });
+
+  it("checks own shows by code points", () => {
+    const errors = (patch: Partial<OwnShowInput>) => checkOwnShow({ ...campus, ...patch }).errors;
+    expect(errors({ title: "🎸".repeat(24), city: "市".repeat(10) })).toEqual([]);
+    expect(errors({ title: "🎸".repeat(25), city: "市".repeat(11) })).toEqual(["titleLong", "cityLong"]);
+    expect(errors({ date: "2019-02-30", title: "" })).toEqual(["date", "titleRequired"]);
+    expect(errors({ date: "2015-12-31" })).toEqual(["dateRange"]);
+    expect(errors({ date: "2026-12-24" })).toEqual([]);
+    expect(errors({ date: "2026-12-25" })).toEqual(["dateRange"]);
+  });
+
+  it("takes a year or a month when the day is forgotten", () => {
+    const errors = (date: string) => checkOwnShow({ ...campus, date }).errors;
+    expect([errors("2019"), errors("2019-05"), errors("2026-12")]).toEqual([[], [], []]);
+    expect([errors(""), errors("2019-13"), errors("19-05"), errors("2027")]).toEqual([["date"], ["date"], ["date"], ["dateRange"]]);
+  });
+
+  it("falls back to the first drawing when a saved one is unknown", () => {
+    const storage = memoryStorage();
+    open(storage).addOwn(campus);
+    storage.setItem(STORAGE_KEY, (storage.getItem(STORAGE_KEY) ?? "").replace('"motif":"campus"', '"motif":"gone"'));
+    expect(open(storage).getState().own[0]?.motif).toBe("postbox");
+  });
+
+  it("undoes a removal in place, once", () => {
+    const store = open();
+    store.setMany(["a", "b", "c"], true);
+    const undo = store.remove("b");
+    expect(store.getState().shows).toEqual(["a", "c"]);
+    undo?.();
+    undo?.();
+    expect(store.getState().shows).toEqual(["a", "b", "c"]);
+
+    const first = store.addOwn(campus) ?? "";
+    store.addOwn(campus);
+    const before = store.getState().own;
+    const undoOwn = store.remove(first);
+    expect(store.getState().own).toHaveLength(1);
+    undoOwn?.();
+    undoOwn?.();
+    expect(store.getState().own).toEqual(before);
+    expect(store.remove("nope")).toBeNull();
+  });
+
+  it("survives damaged or blocked storage", () => {
+    const storage = memoryStorage();
+    for (const raw of ["{", "null", "[1]", '{"v":9}']) {
+      storage.setItem(STORAGE_KEY, raw);
+      expect(open(storage).getState().shows).toEqual([]);
+    }
+    const own = [
+      { id: "own-1", date: "2019-05-04", title: "甜".repeat(30), city: 7 },
+      { id: "own-2", date: "soon", title: "x" },
+      { id: "a", date: "2019-05-04", title: "x" },
+      null,
+    ];
+    storage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, name: 5, design: "neon", shows: ["a", 7, "a", "b"], own }));
+    const state = open(storage).getState();
+    expect([state.shows, state.name, state.design]).toEqual([["a", "b"], "", "stamps"]);
+    expect(state.own).toEqual([{ id: "own-1", date: "2019-05-04", title: "甜".repeat(24), city: "", motif: "postbox" }]);
+
+    const fail = () => {
+      throw new Error("blocked");
+    };
+    const store = open({ getItem: fail, setItem: fail, removeItem: fail });
+    store.toggle("a");
+    expect(store.getState().shows).toEqual(["a"]);
+  });
+
+  it("hides unknown ids but only erases them on clear", () => {
+    const storage = memoryStorage();
+    storage.setItem(STORAGE_KEY, '{"v":1,"shows":["future"]}');
+    const store = open(storage);
+    store.toggle("a");
+    expect(store.getState().shows).toEqual(["a"]);
+    expect(storage.getItem(STORAGE_KEY)).toContain("future");
+    store.addOwn(campus);
+    store.setName("n");
+    store.clear();
+    expect(storage.getItem(STORAGE_KEY)).not.toContain("future");
+    const { shows, own, name } = open(storage).getState();
+    expect([shows, own, name]).toEqual([[], [], ""]);
+  });
+
+  it("forgets the area when the door changes", () => {
+    const store = open();
+    store.setFilters({ area: "taipei" });
+    store.setFilters({ door: "tw" });
+    expect(store.getState().filters.area).toBe("taipei");
+    store.setFilters({ door: "abroad" });
+    expect(store.getState().filters).toMatchObject({ door: "abroad", area: null });
+  });
+
+  it("notifies subscribers", () => {
+    const store = open();
+    const listener = vi.fn();
+    const unsubscribe = store.subscribe(listener);
+    store.toggle("a");
+    unsubscribe();
+    store.toggle("b");
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+});

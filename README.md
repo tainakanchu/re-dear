@@ -1,1 +1,63 @@
-# re-dear
+# 回信 Re: Dear
+
+寫給甜約翰 Sweet John 的一封回信。把 2016 到 2026 年去過的場次貼上郵票，做成一張圖，分享到 Instagram。
+
+**這是歌迷的創作，不是官方內容**，和甜約翰、經紀公司都沒有關係，也沒有使用官方的照片、標誌或歌詞。
+
+👉 <https://tainakanchu.github.io/re-dear/>
+
+A fan-made page for the Taiwanese band Sweet John: pick the shows you were at, get one image, share it. Not affiliated with the band.
+
+## 你的東西留在你的手機裡
+
+沒有帳號，也沒有伺服器。選了哪些場次、署名和照片，都只存在你的瀏覽器裡；圖片也是在你的手機上畫出來的。唯一的外部連線是 Google Fonts 的字體檔。
+
+## 場次資料
+
+`data/shows.json` 一場一行，每一場都附上查證的來源。
+
+- 收錄 2016 年 1 月 1 日到 2026 年 12 月 24 日的專場、聯合演出與音樂祭。
+- 校園活動、品牌活動與市政活動不收。清單裡沒有的場次，可以在網頁上自己加。
+- 發現漏掉或寫錯的場次，歡迎開 issue 告訴我們，請附上可以查證的連結，例如售票頁、場館公告，或當天的貼文與影片。
+
+| 欄位 | 說明 |
+| --- | --- |
+| `id` | 日期加城市，例如 `2018-03-17-kaohsiung` |
+| `tour` | `data/tours.json` 裡的巡演 |
+| `title` | 音樂祭等活動的名稱 |
+| `city`、`venue` | 一律用繁體中文 |
+| `category` | `oneman` 專場、`coheadline` 聯合演出、`milestone` 特別場、`festival` 音樂祭 |
+| `with` | 同台或嘉賓 |
+| `confidence` | `confirmed` 已查證、`likely` 很可能，但缺少第二個來源 |
+| `sources` | 查證用的連結 |
+
+## 開發
+
+需要 Node.js 和 pnpm，pnpm 的版本寫在 `package.json`。
+
+```bash
+pnpm install
+pnpm dev
+```
+
+```bash
+pnpm typecheck
+pnpm test
+pnpm build
+```
+
+推送到 `master` 之後，GitHub Actions 會部署到 GitHub Pages。
+
+| 位置 | 內容 |
+| --- | --- |
+| `src/art/` | 郵票圖案，以及把信畫在 canvas 上的程式 |
+| `src/lib/`、`src/state/` | 清單的分組與搜尋、瀏覽器裡的儲存 |
+| `src/share/` | 分享、存圖與貼文文字 |
+| `src/ui/` | 畫面 |
+| `src/text.ts` | 網頁上的所有文字 |
+
+`pnpm dev` 之後打開 `/art.html`，可以一次看到所有郵票和三種信。
+
+## 素材
+
+郵票圖案是為這個網頁重新畫的。字體來自 Google Fonts，採用 SIL Open Font License：Noto Serif TC、Noto Serif JP、芫荽 Iansui、Klee One、Nothing You Could Do。
