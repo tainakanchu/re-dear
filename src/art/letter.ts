@@ -7,9 +7,9 @@ import { letterText } from "./messages.ts";
 import { layoutNights, WITH_STAMPS } from "./nights.ts";
 import { palette, SHADOW } from "./palette.ts";
 import { blackAndWhite } from "./photo.ts";
-import { drawScene, type Context2D } from "./scene.ts";
+import { drawScene, type Context2D, type Scene } from "./scene.ts";
 import { eventName, monthDay, STAMP, stampScene, waitingScene, type StampItem } from "./stamp.ts";
-import { balance, measureWith, write } from "./typeset.ts";
+import { balance, measureWith, write, type Line } from "./typeset.ts";
 
 export interface LetterOptions {
   /** Oldest first. */
@@ -33,7 +33,7 @@ const MIN_TEXT = 26;
 const LEFT = 100;
 const RIGHT = 980;
 
-interface Page {
+export interface Page {
   width: number;
   height: number;
   paper: Rect;
@@ -48,7 +48,7 @@ interface Page {
 }
 
 /** Instagram covers the top and the bottom 250 px of a story: only paper and envelope there. */
-const PAGES: Record<ImageSize, Page> = {
+export const PAGES: Record<ImageSize, Page> = {
   story: {
     width: 1080,
     height: 1920,
@@ -76,7 +76,7 @@ export const imageSize = (size: ImageSize): { width: number; height: number } =>
   return { width, height };
 };
 
-function polygon(ctx: Context2D, color: string, ...points: number[]): void {
+export function polygon(ctx: Context2D, color: string, ...points: number[]): void {
   ctx.beginPath();
   for (let i = 0; i < points.length; i += 2) ctx.lineTo(points[i]!, points[i + 1]!);
   ctx.closePath();
@@ -84,9 +84,12 @@ function polygon(ctx: Context2D, color: string, ...points: number[]): void {
   ctx.fill();
 }
 
-function drawPaper(ctx: Context2D, { width, height, paper }: Page): void {
+export function drawGround(ctx: Context2D, { width, height }: Page): void {
   ctx.fillStyle = palette.salmon;
   ctx.fillRect(0, 0, width, height);
+}
+
+function drawPaper(ctx: Context2D, { paper }: Page): void {
   ctx.fillStyle = SHADOW;
   ctx.fillRect(paper.x + 6, paper.y + 8, paper.w, paper.h);
   ctx.fillStyle = palette.paper;
@@ -94,7 +97,7 @@ function drawPaper(ctx: Context2D, { width, height, paper }: Page): void {
 }
 
 /** The front of the envelope, over the lower end of the paper. */
-function drawPocket(ctx: Context2D, { width, height, pocket: [side, middle] }: Page): void {
+export function drawPocket(ctx: Context2D, { width, height, pocket: [side, middle] }: Page): void {
   const flaps = (color: string, up: number) =>
     polygon(ctx, color, 0, side - up, width / 2, middle - up, width, side - up, width, height, 0, height);
   flaps(SHADOW, 12);
@@ -110,11 +113,15 @@ function drawPocket(ctx: Context2D, { width, height, pocket: [side, middle] }: P
   ctx.fill();
 }
 
+/** The drawing of a stamp that lies on the image at this width. */
+export const placedScene = (item: StampItem, { w }: PlacedStamp): Scene =>
+  stampScene(item, "on", (MIN_TEXT * STAMP.width) / w);
+
 function drawStamps(ctx: Context2D, items: readonly StampItem[], placed: readonly PlacedStamp[]): void {
   const byId = new Map(items.map((item) => [item.id, item]));
-  for (const { id, x, y, w, angle } of placed) {
-    const scale = w / STAMP.width;
-    drawScene(ctx, stampScene(byId.get(id)!, "on", MIN_TEXT / scale), { x, y, scale, angle });
+  for (const stamp of placed) {
+    const { id, x, y, w, angle } = stamp;
+    drawScene(ctx, placedScene(byId.get(id)!, stamp), { x, y, scale: w / STAMP.width, angle });
   }
 }
 
@@ -140,7 +147,7 @@ function setSignature(ctx: Context2D, name: string): Signature {
   const measure = measureWith(ctx);
   const width = SIGNATURE_WIDTH;
   const full = 46;
-  const signed = name.trim() || letterText.someone;
+  const signed = [...name].slice(0, LIMITS.name).join("").trim() || letterText.someone;
   const single = Math.min(full, (full * width) / measure(signed, fonts.hand, full));
   const size = single >= 34 ? single : Math.min(40, (40 * width * 2 * 0.94) / measure(signed, fonts.hand, 40));
   const lines = single >= 34 ? [signed] : balance(signed, 2, (text) => measure(text, fonts.hand, size));
@@ -149,12 +156,19 @@ function setSignature(ctx: Context2D, name: string): Signature {
 }
 
 /** The closing and the name, set to the right. */
-function drawSignature(ctx: Context2D, { lines, size, leading, rise }: Signature, baseline: number): void {
-  lines.forEach((text, i) => {
-    const y = baseline - (lines.length - 1 - i) * leading;
-    write(ctx, { text, font: fonts.hand, size, x: RIGHT, y, align: "right", maxWidth: SIGNATURE_WIDTH });
-  });
-  write(ctx, { text: letterText.closing, font: fonts.latinHand, size: 64, x: RIGHT, y: baseline - rise, align: "right" });
+function signatureLines({ lines, size, leading, rise }: Signature, baseline: number): { name: Line[]; closing: Line } {
+  return {
+    name: lines.map((text, i) => {
+      const y = baseline - (lines.length - 1 - i) * leading;
+      return { text, font: fonts.hand, size, x: RIGHT, y, align: "right", maxWidth: SIGNATURE_WIDTH };
+    }),
+    closing: { text: letterText.closing, font: fonts.latinHand, size: 64, x: RIGHT, y: baseline - rise, align: "right" },
+  };
+}
+
+function drawSignature(ctx: Context2D, signature: Signature, baseline: number): void {
+  const { name, closing } = signatureLines(signature, baseline);
+  for (const line of [...name, closing]) write(ctx, line);
 }
 
 function drawFooter(ctx: Context2D, siteLabel: string, baseline: number): void {
@@ -165,22 +179,49 @@ function drawFooter(ctx: Context2D, siteLabel: string, baseline: number): void {
   write(ctx, { ...small, text: siteLabel, x: RIGHT, y: baseline, align: "right", maxWidth: 640 });
 }
 
-const drawGreeting = (ctx: Context2D, baseline: number, size = 100) =>
-  write(ctx, { text: letterText.greeting, font: fonts.latinHand, size, x: LEFT - 4, y: baseline });
+const greetingLine = (baseline: number, size = 100): Line => ({
+  text: letterText.greeting,
+  font: fonts.latinHand,
+  size,
+  x: LEFT - 4,
+  y: baseline,
+});
+
+const drawGreeting = (ctx: Context2D, baseline: number, size?: number) => write(ctx, greetingLine(baseline, size));
 
 const idsOf = (items: readonly StampItem[]) => items.map(({ id }) => id);
 
-function drawStampLetter(ctx: Context2D, { items, name }: LetterOptions, page: Page): PlacedStamp[] {
-  drawGreeting(ctx, page.greeting);
+/** What is written and stuck on the stamp letter. */
+export interface StampLetter {
+  greeting: Line;
+  thanks: Line[];
+  closing: Line;
+  name: Line[];
+  /** The topmost last. */
+  stamps: PlacedStamp[];
+}
+
+export function stampLetter(ctx: Context2D, { items, name }: LetterOptions, page: Page): StampLetter {
   const { thanks } = letterText;
-  thanks.forEach((text, i) =>
-    write(ctx, { text, font: fonts.hand, size: 38, x: LEFT, y: page.signature - (thanks.length - 1 - i) * 54 }),
-  );
-  drawSignature(ctx, setSignature(ctx, name), page.signature);
-  if (items.length === 0) drawWaiting(ctx, page.zone);
-  const placed = layoutStamps(idsOf(items), page.zone);
-  drawStamps(ctx, items, placed);
-  return placed;
+  return {
+    greeting: greetingLine(page.greeting),
+    thanks: thanks.map((text, i) => ({
+      text,
+      font: fonts.hand,
+      size: 38,
+      x: LEFT,
+      y: page.signature - (thanks.length - 1 - i) * 54,
+    })),
+    ...signatureLines(setSignature(ctx, name), page.signature),
+    stamps: layoutStamps(idsOf(items), page.zone),
+  };
+}
+
+function drawStampLetter(ctx: Context2D, options: LetterOptions, page: Page): PlacedStamp[] {
+  const { greeting, thanks, name, closing, stamps } = stampLetter(ctx, options, page);
+  for (const line of [greeting, ...thanks, ...name, closing]) write(ctx, line);
+  if (stamps.length === 0) drawWaiting(ctx, page.zone);
+  return stamps;
 }
 
 function drawRules(ctx: Context2D, baselines: readonly number[]): void {
@@ -231,7 +272,6 @@ function drawWrittenLetter(ctx: Context2D, { items, name, size: format }: Letter
   write(ctx, { text: ending, font: fonts.hand, size: 42, x: LEFT, y: page.signature });
   drawSignature(ctx, signature, page.signature);
   if (items.length === 0) drawWaiting(ctx, free);
-  drawStamps(ctx, items, placed);
   return placed;
 }
 
@@ -261,7 +301,6 @@ function drawCover(ctx: Context2D, { items, name, photo, coverStampIds }: Letter
   const chosen = new Set(coverStampIds);
   const strip = (chosen.size > 0 ? items.filter(({ id }) => chosen.has(id)) : items).slice(-COVER_STAMPS);
   const placed = layoutStrip(idsOf(strip), { x: LEFT, y: frame.y + frame.h - 170, w: RIGHT - LEFT, h: 310 });
-  drawStamps(ctx, items, placed);
   const signature = setSignature(ctx, name);
   drawSignature(ctx, signature, page.signature);
   drawGreeting(ctx, page.signature - Math.max(200, signature.rise + 102), 72);
@@ -291,17 +330,31 @@ export function letterTexts({ items, name, design, siteLabel }: LetterOptions): 
 /** Wait for this before the first `renderLetter`; false when a font could not be had in time. */
 export const loadLetterFonts = (options: LetterOptions): Promise<boolean> => ensureFonts(letterTexts(options));
 
-const DRAW = { stamps: drawStampLetter, letter: drawWrittenLetter, cover: drawCover } as const;
+const WRITE = { stamps: drawStampLetter, letter: drawWrittenLetter, cover: drawCover } as const;
+
+/** The paper with everything on it but the stamps; returns where these go, the topmost last. */
+export function drawSheet(ctx: Context2D, options: LetterOptions): PlacedStamp[] {
+  const page = PAGES[options.size];
+  drawPaper(ctx, page);
+  const stamps = WRITE[options.design](ctx, options, page);
+  drawFooter(ctx, options.siteLabel, page.footer);
+  return stamps;
+}
+
+/** The paper before anything is written by hand: only the small print is there. */
+export function drawBlankSheet(ctx: Context2D, page: Page, siteLabel: string): void {
+  drawPaper(ctx, page);
+  drawFooter(ctx, siteLabel, page.footer);
+}
 
 /** Draws on a canvas of `imageSize(options.size)`; returns where the stamps are, the topmost last. */
 export function renderLetter(ctx: Context2D, options: LetterOptions): { stamps: PlacedStamp[] } {
   const page = PAGES[options.size];
-  const named = { ...options, name: [...options.name].slice(0, LIMITS.name).join("") };
   ctx.save();
-  drawPaper(ctx, page);
-  const stamps = DRAW[options.design](ctx, named, page);
+  drawGround(ctx, page);
+  const stamps = drawSheet(ctx, options);
+  drawStamps(ctx, options.items, stamps);
   drawPocket(ctx, page);
-  drawFooter(ctx, options.siteLabel, page.footer);
   ctx.restore();
   return { stamps };
 }

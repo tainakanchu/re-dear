@@ -16,5 +16,7 @@ export const letterText = {
     choosePhoto: "選一張你的照片",
     photoStays: "照片不會離開這台裝置",
   },
+  /** On the envelope at the beginning of the film: the title of the page. */
+  film: { title: "回信", byHand: "Re: Dear" },
   footer: { page: "回信：最初的十年 2016–2026", unofficial: "歌迷自製，非官方" },
 } as const;
