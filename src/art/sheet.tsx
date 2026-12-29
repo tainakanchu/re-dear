@@ -16,7 +16,7 @@ const list = (key: string, fallback: string) => (query.get(key) ?? fallback).spl
 const wanted = query.get("ids")?.split(",") ?? Object.keys(motifs);
 const sizes = list("sizes", "240,90,40").map(Number);
 
-/** Tours as [motif, first day, cities, name]; festivals and one-off events carry a name. */
+/** Made-up nights to look at: [motif, first day, cities, name]; festivals and one-off events carry a name. */
 const TOURS: [string, string, string, string][] = [
   ["mic", "2016-09-03", "台北 台北 台中 高雄 台北 台南", ""],
   ["guitar", "2016-11-13", "台北", ""],

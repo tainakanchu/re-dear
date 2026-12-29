@@ -5,4 +5,6 @@ export default defineConfig({
   // Relative asset URLs: GitHub Pages serves the build from a sub-path.
   base: "./",
   plugins: [react()],
+  // The notices of the bundled packages.
+  build: { license: { fileName: "licenses.md" } },
 });

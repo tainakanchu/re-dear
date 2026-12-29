@@ -33,7 +33,7 @@ export interface Show {
   motif?: string;
   with?: string[];
   note?: string;
-  /** confirmed = two independent sources or one first-hand source; likely = a single second-hand source. */
+  /** likely = announced or reported, but nothing first-hand shows that it took place. */
   confidence: "confirmed" | "likely";
   sources: Source[];
 }

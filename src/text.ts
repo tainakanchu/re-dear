@@ -112,7 +112,7 @@ export const text = {
     shareFailed: "沒有分享成功。先把圖片存下來，再打開 Instagram 選這張圖。",
     save: "存成圖片",
     saved: "圖片存好了。",
-    downloadStarted: "已開始下載。沒看到檔案的話，請長按圖片儲存。",
+    downloadStarted: "已開始下載。手機上沒看到檔案的話，請長按圖片儲存。",
     saveFailed: "沒有存成功，請長按圖片儲存。",
     longPress: "長按圖片即可儲存。",
     copyCaption: "複製貼文文字",
@@ -128,7 +128,8 @@ export const text = {
     officialSite: "甜約翰官方網站",
     howMade: "收錄 2016 年到 2026 年 12 月 24 日的場次，整理自公開來源，2026 年 12 月查核。音樂祭可能不完整，校園、品牌和公部門活動沒有收錄。",
     privacyHeading: "隱私",
-    privacy: "你選的場次、暱稱和照片都不會上傳。場次和暱稱記在這個瀏覽器裡。",
+    privacy:
+      "你選的場次、暱稱和照片都不會上傳。場次和暱稱記在這個瀏覽器裡。字型來自 Google Fonts，由瀏覽器直接向 Google 下載。",
     clear: "全部清除",
     clearConfirm: "要清除這個瀏覽器裡的場次、自己加的場次和暱稱嗎？清除後無法復原。",
     cleared: "已清除。",

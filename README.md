@@ -28,7 +28,7 @@ A fan-made page for the Taiwanese band Sweet John: pick the shows you were at, g
 | `city`、`venue` | 一律用繁體中文 |
 | `category` | `oneman` 專場、`coheadline` 聯合演出、`milestone` 特別場、`festival` 音樂祭 |
 | `with` | 同台或嘉賓 |
-| `confidence` | `confirmed` 已查證、`likely` 很可能，但缺少第二個來源 |
+| `confidence` | `confirmed` 已查證、`likely` 有公告或報導，但沒有當場的紀錄 |
 | `sources` | 查證用的連結 |
 
 ## 開發
