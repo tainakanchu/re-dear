@@ -43,7 +43,7 @@ export const text = {
     yearRail: "跳到年份",
     selectAll: "全選",
     unselectAll: "全部取消",
-    festivals: "音樂祭",
+    festivals: "音樂祭與活動",
     sharedBill: (acts: string) => `同台：${acts}`,
     guests: (acts: string) => `嘉賓：${acts}`,
     noResults: "沒有符合的場次。",
@@ -146,7 +146,7 @@ export const text = {
   footer: {
     unofficial: "這一頁是歌迷的創作，不是官方內容，和甜約翰、經紀公司都沒有關係。沒有使用官方的照片、標誌或歌詞。",
     officialSite: "甜約翰官方網站",
-    howMade: "收錄 2016 年到 2026 年 12 月 24 日的場次，整理自公開來源，2026 年 12 月查核。音樂祭可能不完整，校園、品牌和公部門活動沒有收錄。",
+    howMade: "收錄 2016 年到 2026 年 12 月 24 日的場次，整理自公開來源，2026 年 12 月查核。可能還有遺漏，校園場沒有收錄。",
     privacyHeading: "隱私",
     privacy:
       "你選的場次、暱稱和照片都不會上傳。場次和暱稱記在這個瀏覽器裡。字型來自 Google Fonts，由瀏覽器直接向 Google 下載。",

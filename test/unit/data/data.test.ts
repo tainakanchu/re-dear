@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { albumById, albums, shows, tourById, tours } from "../../../shared/data.ts";
 import { OWN_DATES } from "../../../src/lib/own.ts";
+import published from "./published.json";
 
 // Importing shared/data.ts already rejects wrong shapes, empty strings and non-https sources.
 const duplicates = <T>(values: T[]) => values.filter((value, i) => values.indexOf(value) !== i);
@@ -12,8 +13,9 @@ describe("data files", () => {
     expect(duplicates(albums.map((album) => album.id))).toEqual([]);
   });
 
-  it("starts every show id with its date", () => {
-    expect(shows.filter((show) => !show.id.startsWith(`${show.date}-`)).map((show) => show.id)).toEqual([]);
+  // Phones remember stamps by id: a corrected date changes the date only. New shows are added to published.json.
+  it("keeps every id that has been published", () => {
+    expect(shows.map((show) => show.id).toSorted()).toEqual(published);
   });
 
   it("lists shows by date within the ten years", () => {

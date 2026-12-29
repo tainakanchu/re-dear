@@ -16,17 +16,17 @@ A fan-made page for the Taiwanese band Sweet John: pick the shows you were at, g
 
 `data/shows.json` 一場一行，每一場都附上查證的來源。
 
-- 收錄 2016 年 1 月 1 日到 2026 年 12 月 24 日的專場、聯合演出與音樂祭。
-- 校園活動、品牌活動與市政活動不收。清單裡沒有的場次，可以在網頁上自己加。
+- 收錄 2016 年 1 月 1 日到 2026 年 12 月 24 日的專場、聯合演出、音樂祭，以及城市、品牌、市集與節慶活動的現場演出。
+- 校園場不收，在別人的演唱會當嘉賓、廣播和沒有演出的講座也不收。清單裡沒有的場次，可以在網頁上自己加。
 - 發現漏掉或寫錯的場次，歡迎開 issue 告訴我們，請附上可以查證的連結，例如售票頁、場館公告，或當天的貼文與影片。
 
 | 欄位 | 說明 |
 | --- | --- |
-| `id` | 日期加城市，例如 `2018-03-17-kaohsiung` |
+| `id` | 日期加城市，例如 `2018-03-17-kaohsiung`。公開後就不再更改，日期訂正時也一樣，因為大家存下來的郵票靠它辨認 |
 | `tour` | `data/tours.json` 裡的巡演 |
-| `title` | 音樂祭等活動的名稱 |
+| `title` | 音樂祭與活動的名稱 |
 | `city`、`venue` | 一律用繁體中文 |
-| `category` | `oneman` 專場、`coheadline` 聯合演出、`milestone` 特別場、`festival` 音樂祭 |
+| `category` | `oneman` 專場、`coheadline` 聯合演出、`milestone` 特別場、`festival` 音樂祭與活動 |
 | `with` | 同台或嘉賓 |
 | `confidence` | `confirmed` 已查證、`likely` 有公告或報導，但沒有當場的紀錄 |
 | `sources` | 查證用的連結 |
