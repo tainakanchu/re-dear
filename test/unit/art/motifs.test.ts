@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { showById, tourById } from "../../../shared/data.ts";
 import { motifById, motifs, type Motif } from "../../../src/art/motifs.ts";
 import { palette } from "../../../src/art/palette.ts";
 import type { PathShape, Shape } from "../../../src/art/scene.ts";
@@ -26,6 +27,11 @@ describe("motifs", () => {
     const kinds = (shapes: readonly Shape[]): string[] =>
       shapes.flatMap((shape) => [shape.kind, ...("shapes" in shape ? kinds(shape.shapes) : [])]);
     for (const [, { shapes }] of all) expect(kinds(shapes)).not.toContain("text");
+  });
+
+  it("exist under every name that the list of shows uses", () => {
+    const used = [...tourById.values(), ...showById.values()].flatMap(({ motif }) => motif ?? []);
+    expect(Object.keys(motifs)).toEqual(expect.arrayContaining([...new Set(used)]));
   });
 
   it("fall back to the envelope for an unknown drawing", () => {

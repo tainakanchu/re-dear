@@ -32,7 +32,12 @@ function covers(stamp: PlacedStamp, [x, y]: [number, number]): boolean {
 /** Which share of some points of each stamp, in stamp units, is not covered by the stamps above it. */
 const visible = (stamps: readonly PlacedStamp[], points: [number, number][]): number[] =>
   stamps.map((stamp, i) => {
-    const seen = points.filter(([u, v]) => !stamps.slice(i + 1).some((above) => covers(above, on(stamp, u, v))));
+    const reach = Math.hypot(stamp.w, stamp.h);
+    const above = stamps.slice(i + 1).filter(({ x, y }) => Math.hypot(x - stamp.x, y - stamp.y) < reach);
+    const seen = points.filter(([u, v]) => {
+      const point = on(stamp, u, v);
+      return !above.some((other) => covers(other, point));
+    });
     return seen.length / points.length;
   });
 
@@ -59,17 +64,15 @@ describe("layoutStamps", () => {
     }
   });
 
-  it("buries no picture and leaves most cities readable", () => {
+  it.each(COUNTS)("buries no picture among %i stamps and leaves most cities readable", (count) => {
     for (const zone of [tall, wide]) {
-      for (const count of COUNTS) {
-        const stamps = layoutStamps(ids(count), zone);
-        const pictures = visible(stamps, PICTURE);
-        const readable = visible(stamps, CITY).filter((share) => share > 0.85).length / count;
-        const average = pictures.reduce((sum, share) => sum + share, 0) / count;
-        expect(Math.min(...pictures), `${count}`).toBeGreaterThan(count <= 12 ? 0.8 : 0.2);
-        expect(average, `${count}`).toBeGreaterThan(count <= 40 ? 0.8 : 0.65);
-        expect(readable, `${count}`).toBeGreaterThan(count <= 12 ? 0.99 : 0.6);
-      }
+      const stamps = layoutStamps(ids(count), zone);
+      const pictures = visible(stamps, PICTURE);
+      const readable = visible(stamps, CITY).filter((share) => share > 0.85).length / count;
+      const average = pictures.reduce((sum, share) => sum + share, 0) / count;
+      expect(Math.min(...pictures)).toBeGreaterThan(count <= 12 ? 0.8 : 0.2);
+      expect(average).toBeGreaterThan(count <= 40 ? 0.8 : 0.65);
+      expect(readable).toBeGreaterThan(count <= 12 ? 0.99 : 0.6);
     }
   });
 

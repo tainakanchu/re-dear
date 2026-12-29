@@ -185,9 +185,16 @@ const glass: Motif = {
   ],
 };
 
-/** Lit windows of a building, row by row, where `lit` has a 1. */
-const windows = (x: number, y: number, columns: number, dx: number, dy: number, lit: string): string =>
-  [...lit].map((on, i) => (on === "1" ? box(x + (i % columns) * dx, y + Math.floor(i / columns) * dy, 2.6, 3.4) : "")).join("");
+/** Floors of a block of flats, two wide panes on each, some of them dark, with a rail in front. */
+const flats = (x: number, y: number, floors: number, lit: string): Shape[] => {
+  const panes = (on: string) =>
+    range(floors * 2, (i) => (lit[i % lit.length] === on ? box(x + (i % 2) * 7.4, y + Math.floor(i / 2) * 6.4, 5.4, 2.8) : "")).join("");
+  return [
+    fill(P, panes("1")),
+    fill(G, panes("0")),
+    line(G, 0.5, ...range(floors, (i) => `M${n(x - 0.6)} ${n(y + 3.9 + i * 6.4)}H${n(x + 13.4)}`)),
+  ];
+};
 
 /** A water tank of stainless steel on a roof at y. */
 const tank = (x: number, y: number): Shape[] => [
@@ -215,11 +222,13 @@ const skyline: Motif = {
   year: K,
   shapes: [
     fill(P, disc(23, 22, 10), disc(42, 12, 0.9), disc(52, 21, 0.8), disc(58, 9, 0.8), disc(8, 9, 0.8), disc(66, 26, 0.7)),
-    fill(D, "M-2 58H10V102H-2Z", "M20 50H22V46H27V50H32V102H20Z", box(45, 46, 14, 56), "M69 50H71V46.4H77V50H83V102H69Z"),
+    // Hills all around the town.
+    fill(D, "M-2 63C5 56 13 54 21 57C29 49 40 47 50 52C58 45 68 44 78 49C88 45 96 47 102 51V104H-2Z"),
     fill(G, poly(2, 66, 7, 62, 7, 102, 2, 102), poly(28, 40, 33, 36, 33, 102, 28, 102), poly(52, 60, 57, 56, 57, 102, 52, 102), poly(80, 43, 85, 39, 85, 102, 80, 102)),
     fill(K, box(7, 62, 18, 40), box(33, 36, 17, 66), box(57, 56, 17, 46), box(85, 39, 17, 63)),
-    // On the roofs: a stair head, steel tanks and a shed of corrugated iron.
+    // On the roofs: a stair head with an old aerial, steel tanks and a shed of corrugated iron.
     fill(K, box(33, 31.6, 6.4, 5)),
+    line(K, 0.7, "M35.4 32V22.4M32 23.4H38.8M32.8 25H38M33.6 26.6H37.2"),
     ...tank(40, 36),
     ...tank(45, 36),
     fill(G, box(59, 51.6, 8, 4.6)),
@@ -227,8 +236,10 @@ const skyline: Motif = {
     ...tank(68.6, 56),
     // Two on a roof, looking at the moon.
     fill(K, "M10.6 62.4V58.4Q10.6 56 12.8 56T15 58.4V62.4Z", disc(12.9, 54.1, 1.9), "M15.6 62.4V58.8Q15.6 56.6 17.6 56.6T19.6 58.8V62.4Z", disc(17, 54.8, 1.8)),
-    fill(P, windows(10, 67, 3, 4.9, 6.2, "101011110010011101"), windows(35.8, 41.4, 3, 4.4, 6, "010110011001101010110011001010"), windows(88.4, 44, 2, 5, 6, "101101100111011010")),
-    fill(S, windows(60, 61, 3, 4.8, 6.2, "110001101010110011")),
+    ...flats(9.6, 66, 6, "1011010110"),
+    ...flats(35.2, 41.4, 10, "0110111001"),
+    ...flats(59.2, 60.4, 7, "1010110111"),
+    ...flats(87.4, 43.6, 10, "1101011011"),
     ...shopSign(26.4, 70, 5.4, 24, W, K),
     ...shopSign(51.6, 44, 5.6, 27, W, D),
     ...shopSign(75.6, 63, 5.4, 22, D, W),
@@ -258,10 +269,11 @@ const halfRoad = (y: number): number => 3 + (47 * (y - 41.6)) / 60.4;
 const stripe = (from: number, to: number, at: number, wide: number): string =>
   poly(...[from, to].flatMap((y) => [50 + halfRoad(y) * (at - wide), y]), ...[to, from].flatMap((y) => [50 + halfRoad(y) * (at + wide), y]));
 
-/** An arrow painted in a lane: heights of its tip, its neck and its tail. */
+/** An arrow painted in a lane, slim and with barbs swept back a little: heights of its tip, its neck and its tail. */
 const laneArrow = (side: 1 | -1, tip: number, neck: number, tail: number): string => {
   const at = (out: number, y: number) => [50 + side * halfRoad(y) * (0.54 + out * 0.3), y];
-  return poly(...at(0, tip), ...at(0.62, neck), ...at(0.2, neck), ...at(0.2, tail), ...at(-0.2, tail), ...at(-0.2, neck), ...at(-0.62, neck));
+  const barb = neck + (neck - tip) * 0.05;
+  return poly(...at(0, tip), ...at(0.62, barb), ...at(0.14, neck), ...at(0.14, tail), ...at(-0.14, tail), ...at(-0.14, neck), ...at(-0.62, barb));
 };
 
 /** Somebody in a coat, seen from the side, holding something out; stands on y = 81. */
@@ -296,7 +308,7 @@ const road: Motif = {
     // A road with traffic both ways: a coloured line in the middle, everybody keeps to the right.
     fill(P, stripe(48, 102, -1.05, 0.012), stripe(48, 102, 1.05, 0.012)),
     fill(D, ...[[43.4, 45.4], [47.4, 50.4], [53.6, 58.4], [63.4, 70], [77, 85.6], [94, 104]].map(([from, to]) => stripe(from!, to!, 0, 0.085))),
-    fill(P, laneArrow(1, 71, 82, 97), laneArrow(-1, 96, 84.6, 71)),
+    fill(P, laneArrow(1, 68, 81, 97), laneArrow(-1, 97, 79, 70)),
     // Two people in the middle, one hands the other a book.
     fill(G, poly(42, 81, 48, 80, 62, 85.6, 56, 87.4), poly(55, 81, 61, 80, 75, 85.6, 69, 87.4)),
     ...giver(43, 1, W, M, F),
@@ -617,18 +629,30 @@ const band = (x: number, y: number, size: number, gap: number): Shape[] => {
 const crowd = (y: number, r: number, count: number): string =>
   range(count, (i) => disc(((i + 0.3) * 100) / (count - 0.6), y - ((i * 7) % 3), r + ((i * 5) % 3) * 0.5)).join("");
 
+/** The braces of a lattice beam: up and down between two heights, `count` times. */
+const braces = (x: number, w: number, top: number, bottom: number, count: number): string =>
+  `M${x} ${bottom}${range(count, (i) => `L${n(x + ((i + 0.5) * w) / count)} ${top}L${n(x + ((i + 1) * w) / count)} ${bottom}`).join("")}`;
+
+/** A column of loudspeakers, as it hangs from the roof of a stage. */
+const speakers = (x: number): Shape[] => [
+  fill(K, box(x, 35, 4.6, 15, 0.6)),
+  line(G, 0.5, ...range(4, (i) => `M${x} ${38 + i * 3}H${n(x + 4.6)}`)),
+];
+
 const festStage: Motif = {
   ground: K,
   year: P,
   shapes: [
-    fill(S, box(15, 36, 70, 44)),
-    fill(P, poly(28, 38, 33, 38, 47, 76, 17, 76), poly(67, 38, 72, 38, 84, 76, 54, 76)),
-    fill(F, poly(6, 37, 50, 19, 94, 37, 94, 41.6, 6, 41.6)),
-    fill(G, poly(50, 19, 94, 37, 94, 41.6, 50, 41.6)),
-    line(K, 0.8, "M14 41.6L23 34L32 41.6L41 28L50 41.6L59 28L68 41.6L77 34L86 41.6"),
-    fill(F, box(9, 41.6, 6, 38), box(85, 41.6, 6, 38)),
-    line(K, 0.8, "M9 44L15 50L9 56L15 62L9 68L15 74M85 44L91 50L85 56L91 62L85 68L91 74"),
-    ...band(50, 76, 20, 19),
+    fill(S, box(12, 30, 76, 48)),
+    fill(P, poly(28, 34, 33, 34, 47, 76, 17, 76), poly(67, 34, 72, 34, 84, 76, 54, 76)),
+    // A flat roof beam on two towers, all of it scaffolding.
+    fill(F, box(4, 25, 92, 9), box(5, 34, 7, 44), box(88, 34, 7, 44)),
+    line(K, 0.8, braces(4, 92, 25, 34, 12), "M5 34L12 41L5 48L12 55L5 62L12 69L5 76M88 34L95 41L88 48L95 55L88 62L95 69L88 76"),
+    fill(G, box(4, 24, 92, 1.6), box(4, 33.4, 92, 1.4)),
+    fill(K, poly(28.4, 34, 32.6, 34, 34, 37.4, 27, 37.4), poly(67.4, 34, 71.6, 34, 73, 37.4, 66, 37.4)),
+    ...speakers(13.6),
+    ...speakers(81.8),
+    ...band(50, 76, 20, 17),
     fill(D, box(-2, 75.6, 104, 28)),
     fill(K, crowd(97, 7, 8)),
     ...arm(13, 38, -2),
@@ -648,51 +672,72 @@ const festSea: Motif = {
   ground: S,
   year: K,
   shapes: [
-    fill(W, disc(22, 33, 10.4)),
+    fill(W, disc(29, 33, 9.6)),
     fill(F, box(-2, 44, 104, 60)),
-    line(W, 1.6, "M13 50H31M17 54.6H27"),
-    line(M, 1.5, ripples(61, 0), ripples(66, 6), ripples(71, 2)),
-    fill(P, scallops(78, 12, 2.6, 2)),
+    // The coast is steep nearly everywhere.
+    fill(G, "M-2 44.2V35.6C2 33.4 5 34.6 8 37.4C11 39.4 14 39.8 17 42L21 44.2Z"),
+    line(W, 1.6, "M21 49.4H37M25 53.6H33"),
+    line(M, 1.5, ripples(60, 0), ripples(65, 6), ripples(70, 2)),
+    fill(P, scallops(77, 12, 2.6, 2)),
     // The stage stands on the beach.
-    fill(D, "M50 74V42C52 28 92 28 94 42V74Z"),
-    fill(S, poly(60, 36, 66, 34, 76, 74, 54, 74), poly(78, 34, 84, 36, 92, 74, 72, 74)),
+    fill(D, "M50 72V42C52 28 92 28 94 42V72Z"),
+    fill(S, poly(60, 36, 66, 34, 76, 72, 54, 72), poly(78, 34, 84, 36, 92, 72, 72, 72)),
     fill(K, "M46 44C46 20 98 20 98 44L94 44C94 30 50 30 50 44Z"),
     fill(G, "M46 44C46 20 98 20 98 44H96.6C95 24 49 24 47.4 44Z"),
-    fill(K, box(47, 43, 3, 32), box(94, 43, 3, 32), box(43, 73, 60, 6)),
-    ...band(72, 73.4, 17, 13),
-    fill(D, "M-2 82C14 77 30 84 48 81S84 78 104 82V104H-2Z"),
-    ...[4, 14, 24, 34, 44, 54, 64, 74, 84, 94].flatMap((x, i) =>
-      person(x, 97 + ((i * 2) % 5), 13, i % 4 === 3 ? G : K, i % 3 === 1 ? "cheer" : i % 3 === 2 ? "wave" : "stand", i % 2 ? 1 : -1),
+    fill(K, box(47, 43, 3, 30), box(94, 43, 3, 30), box(43, 71, 60, 6)),
+    ...band(72, 71.4, 17, 13),
+    fill(D, "M-2 80C14 76 30 82 48 79S84 76.6 104 80V104H-2Z"),
+    // We stand behind the others, so they are larger than the band.
+    ...([[5, "cheer", K], [19, "wave", G], [33, "cheer", K], [47, "stand", K], [61, "wave", G], [75, "cheer", K], [90, "wave", K]] as const).flatMap(
+      ([x, pose, tone], i) => person(x, 112 + ((i * 3) % 4), 27, tone, pose, i % 2 ? 1 : -1),
     ),
   ],
 };
 
-const pine = (x: number, y: number, h: number): string => {
+/** A bald cypress on y: a slim crown of tufts, rust red in December, over a bare trunk with a flared foot. */
+const cypress = (x: number, y: number, h: number, tone: Tone, bark: Tone): Shape[] => {
   const at = (dx: number, up: number) => `${n(x + dx * h)} ${n(y - up * h)}`;
-  return (
-    `M${at(0, 1)}L${at(0.19, 0.62)}L${at(0.1, 0.62)}L${at(0.27, 0.33)}L${at(0.14, 0.33)}L${at(0.34, 0)}` +
-    `L${at(-0.34, 0)}L${at(-0.14, 0.33)}L${at(-0.27, 0.33)}L${at(-0.1, 0.62)}L${at(-0.19, 0.62)}Z`
-  );
+  // Heights and half widths of the tufts, from the top down.
+  const tufts = [[0.93, 0.03], [0.86, 0.058], [0.79, 0.086], [0.72, 0.112], [0.65, 0.134], [0.58, 0.152], [0.51, 0.164], [0.44, 0.17], [0.37, 0.164], [0.31, 0.142]] as const;
+  const half = (side: 1 | -1) =>
+    `M${at(0, 1)}${tufts.map(([up, w]) => `Q${at(side * (w + 0.03), up - 0.004)} ${at(side * w * 0.98, up - 0.03)}L${at(side * (w - 0.012), up - 0.036)}`).join("")}L${at(0, 0.3)}Z`;
+  return [
+    fill(bark, `M${at(-0.055, 0)}Q${at(-0.02, 0.05)} ${at(-0.017, 0.34)}H${n(x + 0.017 * h)}Q${at(0.02, 0.05)} ${at(0.055, 0)}Z`),
+    fill(tone, half(1)),
+    fill(tone, half(-1)),
+    // Closes the seam between the halves.
+    line(tone, h * 0.02, `M${at(0, 0.96)}L${at(0, 0.31)}`),
+    line(bark, h * 0.012, `M${at(0, 0.3)}L${at(0, 0.72)}M${at(0, 0.4)}L${at(0.09, 0.47)}M${at(0, 0.46)}L${at(-0.09, 0.53)}M${at(0, 0.56)}L${at(0.07, 0.62)}`),
+  ];
+};
+
+/** A bell tent on y: a cone on a low wall, held by guy ropes. */
+const bellTent = (x: number, y: number, w: number, h: number, light: Tone, shade: Tone): Shape[] => {
+  const r = w / 2;
+  const at = (dx: number, up: number) => `${n(x + dx * r)} ${n(y - up * h)}`;
+  return [
+    line(G, 0.5, `M${at(-1, 0.2)}L${at(-1.34, 0)}M${at(1, 0.2)}L${at(1.34, 0)}`),
+    fill(light, `M${at(0, 1)}Q${at(-0.42, 0.5)} ${at(-1, 0.2)}L${at(-0.95, 0)}L${at(0.95, 0)}L${at(1, 0.2)}Q${at(0.42, 0.5)} ${at(0, 1)}Z`),
+    fill(shade, `M${at(0, 1)}Q${at(0.42, 0.5)} ${at(1, 0.2)}L${at(0.95, 0)}L${at(0.42, 0)}Q${at(0.3, 0.5)} ${at(0, 1)}Z`),
+    fill(K, `M${at(0, 0.66)}L${at(0.26, 0)}L${at(-0.26, 0)}Z`),
+  ];
 };
 
 const festForest: Motif = {
   ground: F,
   year: K,
   shapes: [
-    fill(P, disc(33, 24, 9)),
-    fill(G, pine(24, 68, 34), pine(38, 68, 28), pine(50, 68, 22), pine(62, 68, 30), pine(76, 68, 40), pine(90, 68, 30), box(-2, 58, 104, 12)),
-    fill(M, "M-2 66C20 61 60 66 102 62V104H-2Z"),
-    fill(K, pine(10, 80, 66), box(8, 79, 4, 7), pine(93, 77, 46), box(91.4, 76, 3.2, 6)),
-    fill(F, poly(36, 90, 66, 87, 76, 90, 60, 94), poly(76, 94, 98, 91, 104, 93, 90, 97)),
-    fill(S, poly(20, 90, 41, 53, 55, 90)),
-    fill(D, poly(41, 53, 67, 86, 55, 90)),
-    fill(K, poly(32, 90, 41, 62, 47, 90)),
-    line(K, 1, "M41 54L39 50M41 54L44 50.4"),
-    fill(W, poly(58, 95, 73, 67, 82, 95)),
-    fill(P, poly(73, 67, 92, 91, 82, 95)),
-    fill(K, poly(66, 95, 73, 74, 77.4, 95)),
-    line(K, 0.8, "M16 41C34 53 66 53 88 45"),
-    fill(W, disc(24, 46.4, 1.7), disc(34.4, 50.4, 1.7), disc(46, 52, 1.7), disc(58, 52, 1.7), disc(69.4, 50.4, 1.7), disc(80, 48, 1.7)),
+    fill(P, disc(33, 20, 9)),
+    fill(G, box(-2, 60, 104, 8)),
+    ...[24, 27, 30, 27, 29, 26, 29, 31, 28, 30, 26].flatMap((h, i) => cypress(2 + i * 10, 66, h, G, G)),
+    fill(M, "M-2 65C20 61 60 66 102 62V104H-2Z"),
+    ...cypress(9, 86, 76, D, K),
+    ...cypress(93, 80, 54, D, K),
+    fill(F, poly(38, 91, 74, 87.4, 82, 91, 60, 94.6), poly(74, 96, 98, 92.6, 104, 95, 90, 99)),
+    ...bellTent(41, 91, 34, 33, S, D),
+    ...bellTent(73, 96, 26, 25, W, M),
+    line(K, 0.8, "M12 44C34 55 66 55 90 48"),
+    fill(W, disc(22, 48.2, 1.7), disc(33, 51, 1.7), disc(45, 52.4, 1.7), disc(57, 52.4, 1.7), disc(68.6, 51.2, 1.7), disc(80, 49.6, 1.7)),
   ],
 };
 
@@ -700,29 +745,35 @@ const festCity: Motif = {
   ground: S,
   year: K,
   shapes: [
-    fill(D, box(24, 34, 14, 60), box(60, 26, 12, 60), box(44, 46, 12, 40)),
-    fill(G, poly(24, 14, 29, 20, 29, 102, 24, 102), poly(72, 30, 76, 26, 76, 102, 72, 102)),
-    fill(K, box(-2, 14, 26, 90), box(76, 26, 28, 78)),
-    fill(P, windows(2.6, 20, 4, 5.4, 6.6, "0110100110100110001101100110100101011010"), windows(80, 32, 4, 5.2, 6.6, "10010110011010010110100101101001")),
-    fill(W, box(33, 56, 34, 24)),
-    fill(S, poly(40, 57, 44, 57, 52, 80, 34, 80), poly(56, 57, 60, 57, 66, 80, 48, 80)),
-    fill(K, poly(28, 56, 50, 47, 72, 56, 72, 59.6, 28, 59.6)),
-    fill(G, poly(28, 56, 50, 47, 50, 59.6, 28, 59.6)),
-    fill(K, box(30, 59, 3, 22), box(67, 59, 3, 22), box(27, 79.6, 46, 6)),
-    ...band(50, 80, 15, 10.6),
+    fill(D, box(30, 40, 12, 50), box(44, 48, 14, 40), box(60, 34, 11, 54)),
+    // An old winery that became a park for the arts: its chimney and its hall.
+    fill(G, poly(27.6, 90, 29, 9, 33, 9, 34.4, 90)),
+    fill(K, box(28.4, 8, 5.2, 2.4), "M-2 104V44H1L11.6 35.4L22.4 44H25.6V104Z"),
+    fill(P, disc(11.8, 43.4, 1.9), ...[50, 61, 72].flatMap((y) => [2.4, 10, 17.6].map((x) => box(x, y, 4, 6.6)))),
+    line(K, 0.5, ...[50, 61, 72].flatMap((y) => [2.4, 10, 17.6].map((x) => `M${x + 2} ${y}V${n(y + 6.6)}M${x} ${n(y + 2.6)}H${x + 4}`))),
+    // Flats on the other side.
+    fill(G, poly(74, 34, 78, 30, 78, 102, 74, 102)),
+    fill(K, box(78, 30, 26, 74)),
+    ...tank(82, 30),
+    ...tank(87.4, 30),
+    fill(P, ...range(6, (i) => box(81.4, 35 + i * 8, 6.4, 3.8) + box(91, 35 + i * 8, 6.4, 3.8))),
+    line(F, 0.7, ...range(6, (i) => `M80.4 ${n(40.6 + i * 8)}H88.8M90 ${n(40.6 + i * 8)}H98.4`)),
+    ...shopSign(70.6, 38, 5.4, 24, W, D),
+    fill(W, box(33, 57, 34, 24)),
+    fill(S, poly(40, 57, 44, 57, 52, 81, 34, 81), poly(56, 57, 60, 57, 66, 81, 48, 81)),
+    fill(K, box(28, 52, 44, 5.4)),
+    line(F, 0.6, braces(29, 42, 52.6, 57, 6)),
+    fill(K, box(30, 57, 3, 24), box(67, 57, 3, 24), box(27, 80, 46, 6)),
+    ...band(50, 80.4, 15, 10.6),
     fill(D, box(-2, 85.4, 104, 18)),
-    line(K, 0.8, "M24 30C38 42 60 42 76 34"),
-    fill(W, disc(31, 35, 1.6), disc(39.6, 38, 1.6), disc(49, 39.2, 1.6), disc(58.6, 38.6, 1.6), disc(68, 36.6, 1.6)),
+    line(K, 0.8, "M33 24C42 38 62 40 78 33"),
+    fill(W, disc(39.4, 31, 1.6), disc(47, 35, 1.6), disc(55.4, 36.6, 1.6), disc(64, 36.4, 1.6), disc(72, 34.8, 1.6)),
     fill(K, crowd(98, 6.4, 9)),
     ...arm(26, 24, 1),
     ...arm(70, 26, -1),
   ],
 };
 
-/**
- * A street letter box as they stand in Taiwan: a wide box with a shallow arch, two slots and one
- * stout pole, which is bent a little above the ground. Everything above the bend leans.
- */
 /** A mail slot: metal frame, flap and the dark gap below it. */
 const slot = (x: number, y: number): Shape[] => [
   fill(W, box(x, y, 12, 6.6, 0.7)),
@@ -768,9 +819,8 @@ const postbox: Motif = {
     fill(F, box(-2, 76, 104, 28)),
     fill(G, poly(44, 90, 50, 88, 66, 85.4, 76, 82, 61, 81), poly(86, 91, 93, 88.4, 106, 86.4, 106, 80, 95, 82)),
     ...letterbox(76.5, -5, -11, S, D, [
-      turned(-15, 62.5, 30, fill(W, box(57.9, 15.4, 10.4, 15.6)), line(M, 0.8, "M57.9 15.4L63.1 21L68.3 15.4")),
-      fill(K, box(57.6, 33.5, 9.8, 2)),
-      fill(W, box(56.5, 31.4, 12, 2.2)),
+      turned(-9, 65.5, 33, fill(W, box(60.4, 17.4, 10.2, 15.6)), line(M, 0.8, "M60.4 17.4L65.5 23L70.6 17.4")),
+      fill(K, box(60.65, 33.6, 9.8, 2)),
     ]),
     ...letterbox(40, -11, -23, G, K),
   ],
@@ -807,7 +857,7 @@ const royalPalm = (x: number, y: number, h: number): Shape[] => {
   ];
 };
 
-/** Somebody riding to the right with a bag on their back; the wheels stand on y. */
+/** Somebody riding to the right with a bag on their back and a basket in front; the wheels stand on y. */
 const cyclist = (x: number, y: number): Shape[] => [
   line(K, 1.1, disc(x - 6.4, y - 4.2, 4.1), disc(x + 6.8, y - 4.2, 4.1)),
   line(K, 1.1, `M${x - 6.4} ${y - 4.2}L${x - 2.8} ${y - 10}L${x + 4.6} ${y - 10}L${x + 6.8} ${y - 4.2}M${x - 2.8} ${y - 10}L${x} ${y - 4}L${x + 4.6} ${y - 10}V${y - 12.4}H${x + 6.2}`),
@@ -816,6 +866,8 @@ const cyclist = (x: number, y: number): Shape[] => [
   line(W, 1.4, `M${x + 1.4} ${y - 17.6}L${x + 5.4} ${y - 12.8}`),
   fill(D, `M${n(x - 6)} ${y - 14.4}L${n(x - 2.6)} ${n(y - 19.6)}Q${n(x - 1.4)} ${n(y - 20.6)} ${n(x - 0.4)} ${n(y - 19.4)}L${n(x - 2.8)} ${n(y - 13.4)}Q${n(x - 4.8)} ${n(y - 12.4)} ${n(x - 6)} ${y - 14.4}Z`),
   fill(K, disc(x + 2.6, y - 21.6, 2.4)),
+  fill(F, poly(x + 6.2, y - 12.6, x + 11.4, y - 12.6, x + 10.4, y - 8.4, x + 7, y - 8.4)),
+  line(K, 0.5, `M${n(x + 6.6)} ${y - 11}H${x + 11}`),
 ];
 
 const campus: Motif = {
@@ -828,23 +880,23 @@ const campus: Motif = {
       "M-2 80V47C1 43 7 44 9 48C13 45 19 47 20 52C25 51 29 54 30 58C34 57 37 60 38 64V80Z",
       "M102 82V50C98 47 93 48 91 52C87 50 82 52 81 56C77 55 73 57 72 61C69 61 67 63 67 66V82Z",
     ),
-    // The brick main building at the far end: a gable with one great window, arches, a tower to one side.
-    fill(D, box(33, 57.6, 40, 11), box(35.4, 45, 5.4, 14), "M43.6 68V51.4L53 46.4L62.4 51.4V68Z"),
-    fill(W, box(34.8, 44, 6.6, 1.6), "M45.4 63V52.6L53 48.4L60.6 52.6V63Z"),
-    fill(K, "M49 63V57A4 4 0 0 1 57 57V63Z", box(37.2, 47, 1.8, 3.4)),
+    // The brick hall at the far end: a gable with one great window between two equal wings, and arches.
+    fill(D, box(33, 57.6, 40, 11), box(36, 54.6, 34, 5), "M43.6 68V51.4L53 46.4L62.4 51.4V68Z"),
+    fill(W, "M45.4 63V52.6L53 48.4L60.6 52.6V63Z", box(33, 57.4, 10.6, 0.8), box(62.4, 57.4, 10.6, 0.8)),
+    fill(K, "M49 63V57A4 4 0 0 1 57 57V63Z"),
     line(W, 0.6, "M53 53V63M49 58.6H57"),
     fill(K, ...[36.4, 41, 46.2, 51.2, 56.2, 61.6, 66.2].map((x) => `M${x} 68.6V66A1.7 1.7 0 0 1 ${n(x + 3.4)} 66V68.6Z`)),
     fill(D, box(-2, 68.4, 104, 36)),
     fill(M, poly(49, 68.4, 57, 68.4, 104, 104, 2, 104)),
     fill(F, poly(9, 91.4, 14, 90.6, 86, 101, 78, 104, 70, 104), poly(28.4, 80.4, 30.6, 80, 74, 86, 70, 88), poly(38.6, 74.4, 40, 74.2, 62, 76.8, 60, 77.6)),
-    fill(W, poly(52.8, 70, 53.4, 70, 53.6, 72.4, 52.8, 72.4), poly(52.6, 75, 53.8, 75, 54, 78.4, 52.4, 78.4)),
+    fill(D, poly(52.7, 70, 53.5, 70, 53.7, 72.6, 52.5, 72.6), poly(52.4, 75.4, 54, 75.4, 54.5, 80, 51.9, 80), poly(51.4, 85, 55, 85, 56, 93, 50.4, 93)),
     ...royalPalm(66, 73, 22),
     ...royalPalm(40.2, 74.2, 25),
     ...royalPalm(76, 79, 38),
     ...royalPalm(29.4, 80.4, 44),
     ...royalPalm(91.4, 88, 60),
     ...royalPalm(10.6, 91.4, 76),
-    ...cyclist(53, 98),
+    ...cyclist(66, 98),
   ],
 };
 
@@ -853,13 +905,13 @@ const street: Motif = {
   year: P,
   shapes: [
     fill(G, box(-2, 76, 104, 28)),
-    fill(D, poly(27, 15, 41, 15, 101, 84, 10, 84)),
+    fill(D, poly(23, 12, 43, 12, 101, 84, 10, 84)),
     fill(S, oval(54, 85.4, 46, 9.6)),
     // The joints of the paving run towards the horizon.
     line(K, 0.5, "M-2 80.6H102M-2 87H102M-2 95.4H102M8 76L-6 102M26 76L18 102M44 76L42 102M62 76L66 102M80 76L90 102M98 76L114 102"),
-    line(F, 2.6, "M7 94V22C7 12.4 14 9 32 9"),
-    fill(F, box(3.4, 91, 7.2, 4.6, 1), "M25 14.4C25 9.4 29 7.4 34 7.4S43 9.4 43 14.4Z"),
-    fill(W, "M27.6 14.4H40.4Q39 18.2 34 18.2T27.6 14.4Z"),
+    line(F, 2.4, "M7 94V20C7 11 13 9.4 24 9.4"),
+    fill(F, box(3.4, 91, 7.2, 4.6, 1), "M22 8.2H42Q44 8.4 44 9.8T42 11.4H22Z"),
+    fill(W, box(25, 11.2, 16, 1.4, 0.6)),
     // A small amplifier that runs on batteries, and its lead.
     line(K, 1.1, "M40 66C36 80 62 94 82 81"),
     fill(D, box(79, 63.4, 18, 18.6, 1.6)),
@@ -896,6 +948,14 @@ const street: Motif = {
     fill(K, "M13.6 92.4C10.6 89 14.6 85.2 20 87C23 88 24.6 88 27.4 87.4L54 91.4V96L27 98.6C24 98 22 98.4 19.6 99.4C14 101.6 10 97.4 13.6 92.4Z"),
     fill(D, "M16.4 93C14.6 90.6 17 88.6 20.4 89.8C23 90.8 25 90.6 27.6 90L51 93.2V94.4L27.4 96.2C24.6 95.6 22.4 96 20 97C16.4 98.4 14.4 96 16.4 93Z"),
     fill(W, disc(21.6, 93, 1), disc(25.6, 92.4, 1), disc(24, 95, 1), disc(30.6, 93.8, 1)),
+    // A board that says who is playing, with a code to scan; the busking licence hangs on the stand.
+    fill(W, poly(83.4, 84.6, 97, 83.2, 98.6, 97.6, 85, 99)),
+    fill(K, poly(85.2, 86.4, 90.4, 85.9, 91, 91.3, 85.8, 91.8)),
+    fill(W, poly(86.6, 87.7, 88, 87.6, 88.15, 89, 86.75, 89.1), poly(88.9, 88.9, 89.8, 88.8, 89.9, 89.9, 89, 90)),
+    line(F, 0.8, "M92.6 86.4L95.6 86.1M92.9 88.8L95.8 88.5M86.6 94.4L96.6 93.4M86.8 96.6L93.4 96"),
+    line(F, 0.5, "M27.6 62.4V64"),
+    fill(P, box(25, 64, 5.2, 7, 0.5)),
+    fill(D, box(26, 65.2, 3.2, 2.4)),
   ],
 };
 
@@ -944,60 +1004,410 @@ const shop: Motif = {
       fill(D, box(x, 70, 11, 20)),
       line(F, 0.5, `M${x} 49H${x + 11}M${x} 56H${x + 11}M${x} 63H${x + 11}M${x + 5.5} 49V56M${x + 3} 56V63M${x + 8} 56V63M${x + 5.5} 63V70`),
     ]),
-    ...range(10, (i) => {
-      const [left, right] = [1 + i * 9.8, 1 + (i + 1) * 9.8];
-      const [low, high] = [-3 + i * 10.6, -3 + (i + 1) * 10.6];
-      return fill(i % 2 ? W : D, `M${n(left)} 29H${n(right)}L${n(high)} 41V43A5.3 3 0 0 1 ${n(low)} 43V41Z`);
-    }),
+    // An awning with narrow stripes and a short straight edge.
+    fill(W, "M1 29H99L103 40.4V44.4H-3V40.4Z"),
+    fill(D, ...range(10, (i) => `M${n(1 + i * 9.8)} 29H${n(5.9 + i * 9.8)}L${n(2.3 + i * 10.6)} 40.4V44.4H${n(-3 + i * 10.6)}V40.4Z`)),
+    line(K, 0.4, "M-3 40.4H103"),
     // A sign that sticks out over the pavement: a record.
     fill(D, box(13, 1, 2.6, 25)),
     fill(S, box(3, 1, 10, 25)),
     fill(K, disc(8, 8, 3.7)),
     fill(S, disc(8, 8, 1.2)),
     line(D, 1, "M5.4 15.6H10.6M5.4 19H10.6M5.4 22.4H8.6"),
-    ...scooter(54, 99),
+    // Plants and a folding menu board, as in front of nearly every small cafe.
+    fill(G, "M20.6 84C14 82 14.6 75.6 18.4 74.6C17.6 69.6 23 68 24.6 71.4C28.6 69.8 31 74 28.4 77C31.4 79.4 28.8 84 24.4 84Z"),
+    fill(D, poly(17.8, 84, 29, 84, 27.6, 93, 19.2, 93)),
+    fill(K, poly(34, 93.4, 36.4, 75.6, 47.6, 75.6, 50, 93.4, 47.4, 93.4, 46.8, 90, 37.2, 90, 36.6, 93.4)),
+    fill(P, poly(37.6, 77.4, 46.4, 77.4, 47.6, 88.2, 36.4, 88.2)),
+    line(G, 0.8, "M39 80H45M38.8 82.6H45.2M38.6 85.2H43.4"),
+    ...scooter(56, 99),
   ],
 };
+
+/** A stall of a night market: a light box with squares for characters, somebody behind the counter. */
+const stall = (x: number, y: number, w: number): Shape[] => [
+  fill(G, box(x, y, w, 92 - y)),
+  fill(S, box(x + 1.6, y + 10.6, w - 3.2, 11)),
+  fill(P, box(x - 1, y, w + 2, 8, 0.6)),
+  fill(D, ...range(Math.floor((w - 1) / 6), (i) => box(x + 1.6 + i * 6, y + 2.2, 3.6, 3.6))),
+  fill(K, disc(x + w / 2 - 1.5, y + 17.4, 2.4), `M${n(x + w / 2 - 5.7)} ${n(y + 21.6)}Q${n(x + w / 2 - 5.7)} ${n(y + 19.6)} ${n(x + w / 2 - 1.5)} ${n(y + 19.6)}T${n(x + w / 2 + 2.7)} ${n(y + 21.6)}Z`),
+];
+
+/** Rows of pearls at the bottom of a cup: height, number, first one, distance. */
+const PEARLS = [[92.6, 5, 40.4, 4.9], [87.8, 4, 42.4, 5], [83, 5, 39.9, 5.05], [78.2, 4, 41.9, 5.3], [73.6, 3, 40.6, 9.2]] as const;
 
 const boba: Motif = {
   ground: K,
   year: P,
   shapes: [
-    // Stalls and bulbs of a night market.
-    fill(G, box(-2, 58, 27, 34), box(77, 54, 27, 38)),
-    fill(S, box(0, 62, 23, 12), box(79, 58, 23, 12)),
-    fill(K, disc(8, 69.6, 2.4), "M3.8 74Q3.8 72 8 72T12.2 74Z", disc(91, 65.6, 2.4), "M86.8 70Q86.8 68 91 68T95.2 70Z"),
-    ...range(4, (i) =>
-      fill(
-        i % 2 ? W : D,
-        `M${-4 + i * 8} 49H${4 + i * 8}V57A4 2.6 0 0 1 ${-4 + i * 8} 57Z`,
-        `M${74 + i * 8} 45H${82 + i * 8}V53A4 2.6 0 0 1 ${74 + i * 8} 53Z`,
-      ),
-    ),
-    line(F, 0.8, "M-2 20C12 31 30 31 42 22M64 20C76 31 90 33 102 27"),
-    fill(S, disc(5, 25.6, 2.3), disc(16, 29.2, 2.3), disc(28, 28.4, 2.3), disc(73, 27, 2.3), disc(84, 30.6, 2.3), disc(95, 30, 2.3)),
+    ...stall(-3, 52, 27),
+    ...stall(79, 48, 26),
+    line(F, 0.8, "M-2 20C10 29 22 30 31 25M70 24C80 32 92 33 102 27"),
+    fill(S, disc(5, 24.6, 2.3), disc(16, 28, 2.3), disc(27, 27.2, 2.3), disc(76, 28, 2.3), disc(87, 31, 2.3), disc(97, 29.6, 2.3)),
     fill(D, box(-2, 90, 104, 14)),
-    fill(G, oval(60, 94.4, 24, 3.4)),
+    fill(G, oval(60, 95.6, 23, 3.2)),
     // The cup: milk tea, ice, pearls at the bottom.
-    fill(M, "M27 29H73L66.4 91Q66 95 62 95H38Q34 95 33.6 91Z"),
-    fill(S, "M27.9 37H72.1L66.4 91Q66 95 62 95H38Q34 95 33.6 91Z"),
-    fill(P, "M27.9 37H72.1L70.4 53C66 60 60 51 54 57S42 63 37 55S31 53 29.6 53Z"),
-    fill(D, "M61 51C64.6 55 67.4 57 70.4 53L66.4 91Q66 95 62 95H55.6C60.6 82 62 66 61 51Z"),
-    // The fat straw goes through the film.
-    turned(9, 56, 29, fill(M, box(51.4, 34, 8.8, 46)), fill(F, box(57, 34, 3.2, 46))),
-    turned(-13, 40, 45, fill(W, box(33.4, 39.6, 11.4, 11.4, 2)), fill(F, box(40.6, 39.6, 4.2, 11.4, 1.8))),
-    turned(15, 64, 49, fill(W, box(59.6, 44, 9.2, 9.6, 1.8)), fill(F, box(65.4, 44, 3.4, 9.6, 1.6))),
-    fill(
-      K,
-      ...[[38.6, 90.8], [45.8, 91.2], [53, 91.2], [60.4, 90.8], [42, 84.6], [49.4, 85], [56.8, 84.8], [63, 84], [37.2, 78.4], [45.2, 78.6], [53, 78.4], [60.6, 78], [40.8, 72.2], [57, 71.8]].map(([x, y]) => disc(x!, y!, 3.4)),
-    ),
-    line(W, 2, "M32.6 38L35.6 67"),
+    fill(M, "M29.4 27H70.6L64.4 92.6Q64 96.4 60.4 96.4H39.6Q36 96.4 35.6 92.6Z"),
+    fill(S, "M29.9 32.4H70.1L64.4 92.6Q64 96.4 60.4 96.4H39.6Q36 96.4 35.6 92.6Z"),
+    fill(P, "M29.9 32.4H70.1L68.4 50C64.6 57 59.4 48 54 54S43 60 38.6 52S33 50 31.6 50Z"),
+    fill(D, "M61 48C64 52 66.6 54 68.2 51.4L64.4 92.6Q64 96.4 60.4 96.4H55C59.4 83 61.6 64 61 48Z"),
+    // The straw goes through the film.
+    turned(8, 55, 27, fill(M, box(51.6, 32, 6.8, 52)), fill(F, box(55.9, 32, 2.5, 52))),
+    turned(-13, 40, 41, fill(W, box(34.6, 36, 10.4, 10.4, 2)), fill(F, box(41.2, 36, 3.8, 10.4, 1.8))),
+    turned(15, 63, 45, fill(W, box(59, 40.4, 8.4, 8.8, 1.8)), fill(F, box(64.2, 40.4, 3.2, 8.8, 1.6))),
+    fill(K, ...PEARLS.flatMap(([y, count, first, step]) => range(count, (i) => disc(first + i * step, y, 2.7)))),
+    line(W, 1.8, "M35 37L38.2 66"),
     // A flat film seals the cup.
-    fill(W, oval(50, 28.6, 24.4, 4.8)),
-    fill(S, oval(50, 28.2, 21.6, 3.7)),
-    fill(W, oval(35.6, 27.4, 1.9, 0.7), oval(41, 30, 1.9, 0.7), oval(43.4, 26.2, 1.9, 0.7), oval(66.4, 27.8, 1.9, 0.7)),
-    fill(D, oval(56, 28.6, 6.4, 1.9)),
-    turned(9, 56, 29, fill(W, poly(51.4, -4, 60.2, -4, 60.2, 28.6, 51.4, 28.2)), fill(M, box(57, -4, 3.2, 32.6))),
+    fill(W, oval(50, 26.8, 22, 4.4)),
+    fill(S, oval(50, 26.4, 19.4, 3.4)),
+    fill(W, oval(37, 25.6, 1.8, 0.7), oval(41.6, 28.2, 1.8, 0.7), oval(44, 24.6, 1.8, 0.7), oval(65, 26.2, 1.8, 0.7)),
+    fill(D, oval(55, 26.8, 5, 1.6)),
+    turned(8, 55, 27, fill(W, poly(51.6, -6, 58.4, -6, 58.4, 27, 51.6, 26.6)), fill(M, box(55.9, -6, 2.5, 32.8))),
+  ],
+};
+
+/** A drop on its way down; its round end is at y. */
+const drop = (x: number, y: number, r: number): string => {
+  const at = (dx: number, dy: number) => `${n(x + dx * r)} ${n(y + dy * r)}`;
+  return `M${at(0, -2.5)}C${at(0.45, -1.4)} ${at(1, -0.8)} ${at(1, 0)}A${r} ${r} 0 0 1 ${at(-1, 0)}C${at(-1, -0.8)} ${at(-0.45, -1.4)} ${at(0, -2.5)}Z`;
+};
+
+const tissues: Motif = {
+  ground: F,
+  year: K,
+  shapes: [
+    fill(M, box(-2, 70, 104, 34)),
+    fill(F, poly(74, 90, 88, 78, 104, 82, 104, 90, 92, 94)),
+    fill(D, box(12, 62, 62, 28)),
+    fill(G, poly(74, 62, 88, 50, 88, 78, 74, 90)),
+    fill(S, poly(12, 62, 26, 50, 88, 50, 74, 62)),
+    fill(P, box(12, 80, 62, 3)),
+    fill(F, poly(74, 80, 88, 68, 88, 71, 74, 83)),
+    fill(K, oval(50, 56, 19, 3)),
+    // One sheet stands out, ready.
+    fill(W, "M35 56.4C38 48 40.4 36 42.6 15.6C47 20.4 51.4 25.6 55 32.4C58 28.8 62 25.4 67.4 22.6C65.6 33 65.2 45 67 56.2Q50 61.4 35 56.4Z"),
+    fill(P, "M42.6 15.6C47 20.4 51.4 25.6 55 32.4C55.4 42 57 50 59.4 58Q54.6 58.8 50 58.6C47.4 45 44.6 31 42.6 15.6Z"),
+    fill(M, "M42.6 15.6C44.6 31 47.4 45 50 58.6Q48 58.6 46.2 58.4C44.4 45 43.4 31 42.6 15.6Z", "M67.4 22.6C65.6 33 65.2 45 67 56.2Q64.4 57.2 61.6 57.7C60 42 62.6 31 67.4 22.6Z"),
+    fill(W, drop(20, 26, 4.2), drop(30.6, 42, 3), drop(76, 35, 3.4)),
+    line(F, 0.9, "M17.6 26A2.6 2.6 0 0 0 20 28.6M28.9 42A1.8 1.8 0 0 0 30.6 43.8M74 35A2.1 2.1 0 0 0 76 37.1"),
+  ],
+};
+
+/** The sole of an astronaut's boot, 29 wide and 62 long with straight sides, moved by dx, dy. */
+const SOLE: readonly (readonly [number, number])[] = [[42, 31], [51.6, 31], [56.6, 37.4], [56.6, 47], [56.6, 57], [56, 66], [56, 76], [56, 87], [50.6, 93], [42, 93], [33.4, 93], [28, 87], [28, 76], [28, 66], [27.4, 57], [27.4, 47], [27.4, 37.4], [32.4, 31], [42, 31]];
+const sole = (dx: number, dy: number): string =>
+  SOLE.map(([x, y], i) => `${i === 0 ? "M" : i % 3 === 1 ? "C" : " "}${n(x + dx)} ${n(y + dy)}`).join("") + "Z";
+/** Half as long as the broad bars across the sole, from the toes to the heel; a smooth rim runs around them. */
+const TREAD = [9, 11.8, 12.6, 12.4, 12.3, 12.1, 12, 11.9, 10.7, 7.1];
+const tread = (dy: number): string => TREAD.map((half, i) => box(42 - half, 35.6 + i * 5.5 + dy, half * 2, 3.3)).join("");
+
+const footprint: Motif = {
+  ground: K,
+  year: P,
+  shapes: [
+    fill(P, disc(8, 8, 0.8), disc(21, 15, 0.6), disc(43, 7, 0.9), disc(56, 14, 0.6), disc(32, 9, 0.6), disc(91, 19, 0.6)),
+    fill(S, disc(24, 28, 11)),
+    fill(D, "M24 17A11 11 0 0 1 24 39A15 15 0 0 0 24 17Z"),
+    fill(F, "M-2 29C20 25.4 44 25 66 26.4S94 29 104 28V104H-2Z"),
+    fill(M, "M-2 29C20 25.4 44 25 66 26.4S94 29 104 28V30.4C92 31.4 84 29.6 66 28.6S20 28.4 -2 32Z"),
+    fill(G, oval(85, 41, 9, 2.6), oval(10, 47, 6.4, 1.9), oval(92, 62, 5, 1.6), oval(12, 86, 7, 2.2)),
+    fill(M, oval(86, 41.9, 8, 1.9), oval(10.8, 47.7, 5.6, 1.4), oval(92.6, 62.5, 4.4, 1.1), oval(12.8, 86.8, 6.2, 1.6)),
+    fill(G, disc(70, 35, 0.9), disc(58, 98, 1.1), disc(20, 60, 0.9), disc(95, 80, 1), disc(66, 48, 0.8)),
+    // The light comes from the upper left: a print is dark on that side and bright on the other.
+    turned(
+      9,
+      42,
+      62,
+      fill(P, sole(2.2, 2.4)),
+      fill(K, sole(0, 0)),
+      fill(G, sole(1.2, 1.3)),
+      fill(K, tread(1.3)),
+      fill(M, tread(0)),
+    ),
+    turned(
+      9,
+      77,
+      78,
+      fill(P, "M78 63.6C82.6 63.6 84.6 67.6 84.4 72C84.2 75.6 82.8 78.6 82.6 81.8H74.4C74.2 78.6 72.6 75.6 72.4 72C72.2 67.6 73.4 63.6 78 63.6Z", "M74.4 85.2H82.8V88.4Q82.4 92.6 78.6 92.6T74.4 88.4Z"),
+      fill(G, "M77 62.4C81.6 62.4 83.6 66.4 83.4 70.8C83.2 74.4 81.8 77.4 81.6 80.6H73.4C73.2 77.4 71.6 74.4 71.4 70.8C71.2 66.4 72.4 62.4 77 62.4Z", "M73.4 84H81.8V87.2Q81.4 91.4 77.6 91.4T73.4 87.2Z"),
+      line(M, 1, "M73.6 67.6l1.8 1.4 1.8-1.4 1.8 1.4 1.8-1.4M73.4 71.8l1.8 1.4 1.8-1.4 1.8 1.4 1.8-1.4M74.4 76l1.6 1.4 1.6-1.4 1.6 1.4 1.4-1.4M75 87.4h5.2"),
+    ),
+  ],
+};
+
+/** A point on the skin of a pineapple: 0 at the top to 1 at the foot, and how far it is turned away from us. */
+const onSkin = (down: number, turn: number): [number, number] => {
+  const half = 16 * Math.sqrt(1 - ((down - 0.52) / 0.6) ** 2);
+  return [55 + half * Math.sin(turn), 48.6 + down * 33.6 + 2 * Math.cos(turn)];
+};
+
+/** The skin between a turn and its right edge. */
+const skin = (from: number): string => {
+  const edge = 1.57;
+  const steps = range(25, (i) => i / 24);
+  return poly(
+    ...[
+      ...steps.map((t) => onSkin(t, from)),
+      ...steps.map((t) => onSkin(1, from + (edge - from) * t)),
+      ...steps.map((t) => onSkin(1 - t, edge)),
+      ...steps.map((t) => onSkin(0, edge + (from - edge) * t)),
+    ].flat(),
+  );
+};
+
+/** Its eyes lie between spirals that run both ways round. */
+const SPIRAL = (2 * Math.PI) / 11;
+const spirals = (way: 1 | -1): string =>
+  range(17, (i) => {
+    const points = range(41, (step) => step / 40)
+      .map((down) => ({ down, turn: (i - 8) * SPIRAL + way * down * 1.9 }))
+      .filter(({ turn }) => Math.abs(turn) < 1.52)
+      .map(({ down, turn }) => onSkin(down, turn).map(n).join(" "));
+    return points.length > 1 ? `M${points.join("L")}` : "";
+  }).join("");
+const eyes = (): string =>
+  range(7, (row) =>
+    range(13, (i) => {
+      const turn = ((i - 6) * SPIRAL) / 2;
+      const [x, y] = onSkin((row * SPIRAL) / 3.8 + 0.02, turn);
+      return (row + i) % 2 === 0 || Math.abs(turn) > 1.3 ? "" : disc(x, y, 0.85 * Math.cos(turn * 0.8));
+    }).join(""),
+  ).join("");
+
+/** A long pointed leaf from the crown of a pineapple. */
+const blade = (x: number, y: number, tipX: number, tipY: number, bend: number, w: number): string => {
+  const [mx, my] = [(x + tipX) / 2 + bend, (y + tipY) / 2];
+  return `M${n(x - w)} ${n(y)}Q${n(mx - w * 1.5)} ${n(my)} ${n(tipX)} ${n(tipY)}Q${n(mx + w * 1.5)} ${n(my)} ${n(x + w)} ${n(y)}Z`;
+};
+
+const pineapple: Motif = {
+  ground: G,
+  year: P,
+  shapes: [
+    // Under the awning of a food stall.
+    fill(K, box(-2, 26, 104, 60)),
+    fill(W, `M-2 15H102V25${"a5.2 3.4 0 0 1-10.4 0".repeat(10)}Z`),
+    fill(D, ...range(5, (i) => `M${n(-2 + i * 20.8)} 15H${n(8.4 + i * 20.8)}V25a5.2 3.4 0 0 1-10.4 0Z`)),
+    line(F, 0.8, "M19 26V35"),
+    fill(F, box(17, 34, 4, 3.4, 0.6)),
+    fill(S, disc(19, 42, 5.4)),
+    fill(W, disc(18.2, 41.6, 2.6)),
+    fill(P, box(-2, 83, 104, 6)),
+    fill(D, box(-2, 89, 104, 15)),
+    fill(M, oval(63, 85.6, 20, 2)),
+    // A pile of bowls, and bottles with sauce.
+    ...[3, 2, 1, 0].flatMap((i) => [
+      fill(W, `M7 ${n(64.6 + i * 3.6)}H29Q28.4 ${n(70 + i * 3.6)} 22 ${n(72.4 + i * 3.6)}H14Q7.6 ${n(70 + i * 3.6)} 7 ${n(64.6 + i * 3.6)}Z`),
+      line(D, 0.9, `M7.8 ${n(66.4 + i * 3.6)}H28.2`),
+    ]),
+    ...([[79, W, M], [89, D, G]] as const).flatMap(([x, tone, shade]) => [
+      fill(tone, box(x, 66, 7.6, 18, 1.6), poly(x + 2, 66.4, x + 3.2, 58.6, x + 4.4, 58.6, x + 5.6, 66.4)),
+      fill(shade, box(x + 5, 67.6, 2.6, 15.4, 1)),
+    ]),
+    // Its name sounds like good luck on the way, so it shines a little.
+    line(S, 1.3, "M33 53L29.4 51.6M34.4 42.4L31.4 40M75.6 42.4L78.6 40M77 53L80.6 51.6"),
+    fill(G, blade(55, 52, 38, 36, -3, 2.4), blade(55, 52, 72, 36, 3, 2.4), blade(55, 52, 35, 45, -2, 2.2), blade(55, 52, 75, 45, 2, 2.2), blade(55, 52, 47, 27, -1.4, 2.8), blade(55, 52, 63, 27, 1.4, 2.8)),
+    fill(S, skin(-1.57)),
+    fill(D, skin(0.7)),
+    line(G, 0.6, spirals(1), spirals(-1)),
+    fill(K, eyes()),
+    fill(F, blade(55, 53, 41, 40, -2, 2.4), blade(55, 53, 69, 40, 2, 2.4), blade(55, 53, 55, 22, 0, 3.2)),
+    fill(M, blade(54, 53, 48.4, 34, -1.6, 1.9)),
+    fill(F, blade(56, 53, 62, 35, 1.6, 1.9)),
+  ],
+};
+
+/** A soap bubble: a thin skin that catches the light at the upper left and once more at the lower right. */
+const bubble = (x: number, y: number, r: number): Shape[] => {
+  const at = (angle: number, k: number) => `${n(x + r * k * Math.cos((angle * Math.PI) / 180))} ${n(y + r * k * Math.sin((angle * Math.PI) / 180))}`;
+  const arc = (from: number, to: number, k: number) => `M${at(from, k)}A${n(r * k)} ${n(r * k)} 0 0 1 ${at(to, k)}`;
+  return [
+    line(S, r * 0.24, disc(x, y, r * 0.87)),
+    line(W, 0.9, disc(x, y, r)),
+    line(W, r * 0.17, arc(192, 252, 0.7)),
+    line(P, r * 0.1, arc(20, 66, 0.72)),
+    fill(W, disc(x + r * 0.05, y - r * 0.66, r * 0.09)),
+  ];
+};
+
+const bubbles: Motif = {
+  ground: D,
+  year: K,
+  shapes: [
+    turned(
+      38,
+      30,
+      74,
+      fill(K, box(28.6, 84, 5, 34, 2)),
+      fill(W, box(27, 83, 5, 34, 2)),
+      line(K, 2.6, disc(31.4, 75.4, 10)),
+      line(W, 1.1, ...range(28, (i) => {
+        const at = (r: number) => `${n(30 + r * Math.cos((i * Math.PI) / 14))} ${n(74 + r * Math.sin((i * Math.PI) / 14))}`;
+        return `M${at(10)}L${at(11.8)}`;
+      })),
+      // The film in the ring is as thin as the bubbles.
+      fill(D, disc(30, 74, 9.6)),
+      line(S, 2, disc(30, 74, 8)),
+      line(W, 2.4, disc(30, 74, 10)),
+      line(W, 1.2, "M24.6 72.4A5.7 5.7 0 0 1 29 68.4"),
+    ),
+    // One after the other, each a little larger than the last.
+    ...[[46.4, 66.6, 2.6], [54.6, 67.6, 4], [66, 65.4, 5.6], [77.6, 55.4, 7.4], [79, 36.4, 9.6], [57.6, 22.6, 11.4], [29, 31.6, 14.6]].flatMap(([x, y, r]) => bubble(x!, y!, r!)),
+  ],
+};
+
+/** We look down on the swim ring at this angle. */
+const TILT = (42 * Math.PI) / 180;
+/** Where a point of its tube is in the picture: how far around the ring, and how far over the tube. */
+const onTube = (around: number, over: number): [number, number] => {
+  const out = 25.4 + 10 * Math.cos(over);
+  return [49 + out * Math.cos(around), 57 + out * Math.sin(around) * Math.sin(TILT) - 10 * Math.sin(over) * Math.cos(TILT)];
+};
+/** Half of the tube faces us; 0 is its outer edge at this place of the ring, 1 the one in the hole. */
+const across = (around: number, share: number): [number, number] =>
+  onTube(around, Math.atan2(-Math.sin(around) * Math.cos(TILT), Math.sin(TILT)) + share * Math.PI);
+/** A patch of the tube between two directions, in degrees, and two of those shares, which may change on the way. */
+const patch = (from: number, to: number, low: (around: number) => number, high: (around: number) => number): string => {
+  const at = (t: number) => ((from + (to - from) * t) * Math.PI) / 180;
+  const side = (t: number, share: number) => across(at(t), low(at(t)) + (high(at(t)) - low(at(t))) * share);
+  const steps = range(13, (i) => i / 12);
+  return poly(
+    ...[...steps.map((t) => side(t, 0)), ...steps.map((t) => side(1, t)), ...steps.map((t) => side(1 - t, 1)), ...steps.map((t) => side(0, 1 - t))].flat(),
+  );
+};
+
+const swimring: Motif = {
+  ground: K,
+  year: P,
+  shapes: [
+    line(G, 1.4, oval(49, 63, 44, 31), oval(49, 64, 55, 39)),
+    line(G, 1.4, "M4 22q4-3 8 0t8 0 8 0M40 14q3-2.4 6 0t6 0M-4 36q3-2.4 6 0t6 0M84 30q3-2.4 6 0t6 0"),
+    fill(G, oval(52, 66, 36, 23)),
+    // Eight panels, darker towards the water in front and in the hole behind.
+    ...range(8, (i) => {
+      const [from, to] = [i * 45 + 12, i * 45 + 57.4];
+      const [tone, shade] = i % 2 ? ([W, M] as const) : ([S, D] as const);
+      return [
+        fill(tone, patch(from, to, () => 0, () => 1)),
+        fill(shade, patch(from, to, () => 0, (a) => 0.32 * Math.max(0, Math.sin(a)))),
+        fill(shade, patch(from, to, (a) => 1 - 0.27 * Math.max(0, -Math.sin(a)), () => 1)),
+      ];
+    }).flat(),
+    line(W, 1.7, `M${range(13, (i) => across(((196 + i * 5) * Math.PI) / 180, 0.4).map(n).join(" ")).join("L")}`),
+    fill(K, disc(...across(1.15, 0.52), 1.5)),
+    fill(W, ...[[10, 12, 1.5], [24, 28, 1.1], [33, 8, 1.2], [58, 24, 1.4], [51, 9, 1], [78, 22, 1.7], [92, 38, 1.3], [8, 52, 1.6], [48, 34, 1.1], [90, 70, 1.6], [6, 78, 1.2], [22, 90, 1.6], [44, 94, 1.1], [68, 92, 1.7], [88, 86, 1.1], [16, 38, 0.9], [70, 29, 0.9]].map(([x, y, r]) => disc(x!, y!, r!))),
+  ],
+};
+
+/** Where a fret lies on a string that runs from the nut at y = 7 to the bridge at y = 86. */
+const fret = (k: number): number => 7 + 79 * (1 - 2 ** (-k / 12));
+
+/** An electric guitar, neck up, moved by d. */
+const guitarBody = (d: number): string => {
+  const at = (x: number, y: number) => `${n(x + d)} ${n(y + d)}`;
+  return (
+    `M${at(46, 59)}C${at(43, 53)} ${at(36, 52)} ${at(34, 57)}C${at(32, 63)} ${at(37, 69)} ${at(35, 76)}C${at(30, 88)} ${at(34, 103)} ${at(50, 103)}` +
+    `S${at(70, 88)} ${at(65, 76)}C${at(63, 69)} ${at(68, 63)} ${at(66, 57)}C${at(64, 52)} ${at(57, 53)} ${at(54, 59)}Z`
+  );
+};
+const guitarNeck = (d: number): string => {
+  const at = (x: number, y: number) => `${n(x + d)} ${n(y + d)}`;
+  return `${box(47 + d, 6 + d, 6, 57.4)}M${at(46, 7)}C${at(44.4, 0)} ${at(44.8, -8)} ${at(50, -9)}S${at(55.6, 0)} ${at(54, 7)}Z`;
+};
+/** The posts that the six strings are wound on, from the lowest string to the highest. */
+const POSTS = [[46.6, 3.4], [46.4, -0.6], [47, -4.6], [53, -4.6], [53.6, -0.6], [53.4, 3.4]] as const;
+
+const guitar: Motif = {
+  ground: M,
+  year: K,
+  shapes: [
+    turned(-36, 53.4, 55.4, fill(F, guitarNeck(3.4)), fill(F, guitarBody(3.4))),
+    // The lead goes in on the side of the high strings and runs away under the body.
+    line(K, 1.6, "M88 71.4C96 65.4 100.8 74 98 85S82 101 68 97 48 90 36 94 18 92 13 80 3 70 -4 78"),
+    line(K, 3, "M87 72.2L90.4 69.6"),
+    turned(
+      -36,
+      50,
+      52,
+      fill(D, guitarBody(0)),
+      fill(S, "M34 57C36 52 43 53 46 59L45 60.6C42 56 37.4 55.6 36 59C34.6 63.6 39 69.6 37 76.8C33.4 87 35 96 41.6 101C33 97.4 31 86 35 76C37 69 32 63 34 57Z"),
+      fill(K, guitarNeck(0)),
+      fill(K, box(42.6, 65.6, 14.8, 4.6, 1.2), box(42.6, 76, 14.8, 4.6, 1.2)),
+      fill(W, box(43.6, 85, 12.8, 3, 0.8), disc(61.4, 84, 1.7), disc(62.6, 90.6, 1.7)),
+      line(F, 0.4, ...range(21, (i) => `M47 ${n(fret(i + 1))}H53`)),
+      fill(P, ...[3, 5, 7, 9, 15, 17, 19].map((k) => disc(50, (fret(k - 1) + fret(k)) / 2, 0.6)), ...[48.6, 51.4].map((x) => disc(x, (fret(11) + fret(12)) / 2, 0.6))),
+      line(W, 0.32, ...POSTS.map(([x, y], i) => `M${x} ${y}L${n(47.9 + i * 0.84)} 7L${n(46.6 + i * 1.36)} 86`)),
+      fill(P, ...POSTS.map(([x, y]) => disc(x < 50 ? x - 1.7 : x + 1.7, y, 1.1))),
+    ),
+  ],
+};
+
+/** 49 keys from C to C: 29 white ones, the black ones in groups of two and three. */
+const WHITE_KEYS = 29;
+const isBlackAfter = (white: number): boolean => ![2, 6].includes(white % 7) && white < WHITE_KEYS - 1;
+
+const keys: Motif = {
+  ground: S,
+  year: K,
+  shapes: [
+    fill(P, poly(8, -2, 24, -2, 88, 86, 12, 86)),
+    fill(D, box(-2, 82, 104, 22)),
+    fill(S, oval(50, 92, 40, 6.4)),
+    // The stand: two legs that cross, with feet on the floor and arms under the keyboard.
+    line(G, 3, "M74 57L27 91"),
+    line(K, 3.4, "M26 57L73 91"),
+    line(K, 3.4, "M18 92.4H36M64 92.4H82"),
+    line(K, 3, "M18 57H34M66 57H82"),
+    fill(F, disc(50, 74.2, 1.9)),
+    fill(K, box(4, 32, 92, 23, 1.6)),
+    fill(G, box(4, 32, 92, 2, 1)),
+    fill(S, box(40, 35.6, 14, 4.4, 0.6)),
+    fill(D, ...range(5, (i) => disc(12 + i * 5, 37.8, 1.3))),
+    fill(F, ...range(8, (i) => box(60 + i * 4, 36.8, 2.4, 2, 0.4))),
+    fill(W, box(6.5, 42.4, 87, 11.2)),
+    line(F, 0.35, ...range(WHITE_KEYS - 1, (i) => `M${9.5 + i * 3} 42.4V53.6`)),
+    fill(K, ...range(WHITE_KEYS, (i) => (isBlackAfter(i) ? box(8.6 + i * 3, 42.4, 1.8, 6.8, 0.2) : ""))),
+    line(K, 1.2, "M94 50C102 54 96 74 104 78"),
+  ],
+};
+
+/** A drum seen from the side: shell, hoops and lugs. */
+const shell = (x: number, y: number, w: number, h: number): Shape[] => [
+  fill(D, box(x, y, w, h)),
+  fill(S, box(x, y, w * 0.36, h)),
+  line(K, 0.7, `M${n(x + w * 0.22)} ${n(y + h * 0.24)}V${n(y + h * 0.76)}M${n(x + w * 0.5)} ${n(y + h * 0.24)}V${n(y + h * 0.76)}M${n(x + w * 0.78)} ${n(y + h * 0.24)}V${n(y + h * 0.76)}`),
+  fill(K, box(x - 0.6, y - 1, w + 1.2, 2, 0.8), box(x - 0.6, y + h - 1, w + 1.2, 2, 0.8)),
+];
+
+/** A cymbal on its stand, tipped a little. */
+const cymbal = (x: number, y: number, r: number, tip: number): Shape =>
+  turned(tip, x, y, fill(P, oval(x, y, r, r * 0.17)), fill(F, `M${n(x - r)} ${n(y)}A${n(r)} ${n(r * 0.17)} 0 0 0 ${n(x + r)} ${n(y)}Q${n(x)} ${n(y + r * 0.1)} ${n(x - r)} ${n(y)}Z`), fill(S, `M${n(x - r * 0.24)} ${n(y - r * 0.08)}Q${n(x)} ${n(y - r * 0.34)} ${n(x + r * 0.24)} ${n(y - r * 0.08)}Z`));
+
+const drums: Motif = {
+  ground: G,
+  year: P,
+  shapes: [
+    fill(F, poly(38, -2, 62, -2, 92, 88, 8, 88)),
+    fill(D, box(-2, 86, 104, 18)),
+    // Seen from the audience: a right-handed player has the hi-hat on our right and the large tom on our left.
+    line(K, 1.2, "M22 31V88M22 80L15 90M22 80L29 90M78 26V88M78 80L71 90M78 80L85 90M88.4 50V88M88.4 80L83 90M88.4 80L94 90"),
+    line(K, 1.2, "M9 64V90M31 64V90M73 62V82M73 78L67 88M73 78L79 88"),
+    cymbal(22, 30, 17, 6),
+    cymbal(78, 25, 14, -10),
+    turned(-7, 38, 41, ...shell(28.6, 34, 19, 14)),
+    turned(7, 61, 41, ...shell(53, 35.4, 16, 12)),
+    ...shell(9.6, 62, 21, 22),
+    ...shell(65, 58, 17, 6.4),
+    fill(P, oval(88.4, 51.4, 9.4, 1.5)),
+    fill(F, oval(88.4, 53.6, 9.4, 1.5)),
+    line(K, 1.2, "M88.4 44V51"),
+    line(K, 1.4, "M36 84L30 91M64 84L70 91"),
+    fill(K, disc(50, 70, 20.6)),
+    fill(D, disc(50, 70, 18.8)),
+    fill(S, disc(49.2, 69.2, 17.7)),
+    fill(W, disc(50, 70, 16)),
+    fill(M, "M61.3 58.7A16 16 0 0 1 38.7 81.3A20 20 0 0 0 61.3 58.7Z"),
+    fill(K, disc(57.6, 77, 3.4)),
   ],
 };
 
@@ -1027,6 +1437,14 @@ export const motifs = {
   street,
   shop,
   boba,
+  tissues,
+  footprint,
+  pineapple,
+  bubbles,
+  swimring,
+  guitar,
+  keys,
+  drums,
 } as const satisfies Record<string, Motif>;
 
 export type MotifId = keyof typeof motifs;
