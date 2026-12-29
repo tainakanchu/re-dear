@@ -35,16 +35,17 @@ export const isInsideApp = () => /Android/.test(navigator.userAgent) && typeof n
 
 let lastShare = -Infinity;
 
-export function canShareImage(): boolean {
-  return canShare({ files: [pngFile(new Blob(["x"]), "x.png")] });
-}
+/** Goes by the kind of the file, not by what is in it. */
+export const canShareFile = (file: File): boolean => canShare({ files: [file] });
+
+export const canShareImage = (): boolean => canShareFile(pngFile(new Blob(["x"]), "x.png"));
 
 /**
- * Call straight from the tap with an already rendered image: nothing may be awaited first.
+ * Call straight from the tap with a file that is ready: nothing may be awaited first.
  * Only the file is passed: Instagram is not offered when text or a link comes with it.
  */
-export async function shareImage(blob: Blob, filename: string): Promise<ShareResult> {
-  const data = { files: [pngFile(blob, filename)] };
+export async function shareFile(file: File): Promise<ShareResult> {
+  const data = { files: [file] };
   if (!canShare(data)) return isPhone() ? "save-first" : "open-on-phone";
   const doubleTap = performance.now() - lastShare < 3000;
   if (!doubleTap) lastShare = performance.now();
@@ -58,25 +59,29 @@ export async function shareImage(blob: Blob, filename: string): Promise<ShareRes
   }
 }
 
-function download(blob: Blob, filename: string): void {
-  const url = URL.createObjectURL(blob);
+export const shareImage = (blob: Blob, filename: string): Promise<ShareResult> => shareFile(pngFile(blob, filename));
+
+function download(file: File): void {
+  const url = URL.createObjectURL(file);
   const link = document.createElement("a");
   link.href = url;
-  link.download = filename;
+  link.download = file.name;
   document.body.append(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
 }
 
-export function saveImage(blob: Blob, filename: string): SaveResult {
+export function saveFile(file: File): SaveResult {
   try {
-    download(blob, filename);
+    download(file);
     return "download";
   } catch {
     return "failed";
   }
 }
+
+export const saveImage = (blob: Blob, filename: string): SaveResult => saveFile(pngFile(blob, filename));
 
 export async function copyText(text: string): Promise<CopyResult> {
   try {

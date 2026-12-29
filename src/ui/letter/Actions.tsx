@@ -2,6 +2,8 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { canShareImage, isAppleMobile, isInsideApp, isPhone, type SaveResult, type ShareResult } from "../../share/image.ts";
 import { text } from "../../text.ts";
 import { useValue } from "../value.ts";
+import { filming, isMeant, saveFilm, shareFilm } from "./film.ts";
+import { FilmActions } from "./FilmActions.tsx";
 import { captionOf, copyCaption, letter, save, share, type Letter } from "./letter.ts";
 
 const { image } = text;
@@ -46,20 +48,33 @@ export function Actions({ notice }: { notice?: ReactNode }) {
   }, [current, shared]);
   // A moment of waiting is not worth a flicker on every tap.
   const waiting = slow || missing !== null;
+  const large = useRef<HTMLButtonElement>(null);
+  // The large button sends what is seen: the letter, or its film as soon as that plays.
+  const shown = useValue(filming);
+  const film = shown.stage === "ready" ? shown : null;
+  const [label, send] = !film
+    ? ([image.share, share] as const)
+    : film.shareable
+      ? ([text.film.share, shareFilm] as const)
+      : ([text.film.save, saveFilm] as const);
   return (
     <div className="actions">
       <div className="share">
         {notice}
         <button
+          ref={large}
           type="button"
           className="button"
-          aria-disabled={!png}
-          data-waiting={waiting}
-          onClick={() => void share()}
+          aria-disabled={!film && !png}
+          data-waiting={!film && waiting}
+          onClick={(event) => {
+            if (isMeant("large", event)) void send();
+          }}
         >
-          {image.share}
+          {label}
         </button>
         <p role="status">{shareLine(current)}</p>
+        <FilmActions large={large} />
       </div>
       <div className="more" ref={more}>
         <button

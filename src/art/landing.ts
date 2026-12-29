@@ -1,6 +1,6 @@
 /** One stamp in the hand: held over the paper, brought to its place and laid down. */
 import type { PlacedStamp } from "./layout.ts";
-import { drawScene, drawShapes, type Context2D, type Scene } from "./scene.ts";
+import { drawShapes, type Context2D, type Scene } from "./scene.ts";
 import { STAMP } from "./stamp.ts";
 
 export interface StampPose {
@@ -93,28 +93,6 @@ export function drawStamp(ctx: Context2D, { shadow, picture }: StampPicture, pos
   const [edgeX, edgeY] = [STAMP.width / (picture.width - 2), STAMP.height / (picture.height - 2)];
   ctx.drawImage(picture, -edgeX, -edgeY, picture.width * edgeX, picture.height * edgeY);
   ctx.restore();
-}
-
-/** A stamp in its place on the paper, shadow and all, drawn once and from then on only copied to `left` and `top`. */
-export interface LaidStamp {
-  picture: HTMLCanvasElement;
-  left: number;
-  top: number;
-}
-
-export function layDown(scene: Scene, { x, y, w, h, angle }: PlacedStamp): LaidStamp {
-  const [cos, sin] = [Math.cos((angle * Math.PI) / 180), Math.abs(Math.sin((angle * Math.PI) / 180))];
-  const scale = w / STAMP.width;
-  // The shadow reaches a little further than the stamp.
-  const [halfX, halfY] = [(w * cos + h * sin) / 2 + 3 * scale, (w * sin + h * cos) / 2 + 3 * scale];
-  // Whole pixels, so that nothing is resampled when it is copied.
-  const [left, top] = [Math.floor(x + w / 2 - halfX), Math.floor(y + h / 2 - halfY)];
-  const picture = document.createElement("canvas");
-  picture.width = Math.ceil(2 * halfX) + 1;
-  picture.height = Math.ceil(2 * halfY) + 1;
-  const ctx = picture.getContext("2d");
-  if (ctx) drawScene(ctx, scene, { x: x - left, y: y - top, scale, angle });
-  return { picture, left, top };
 }
 
 /** Browsers put off drawing on a canvas until its picture is used. This has it done now, so that no movement stumbles. */

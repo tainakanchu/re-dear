@@ -1485,6 +1485,83 @@ textarea:focus-visible {
   text-align: end;
 }
 
+/* The film of the letter */
+
+/* When the film is ready, its line takes the place of the one about the picture and leaves it its room: nothing moves. */
+.share:has(.film) {
+  display: grid;
+}
+
+.share:has(.film) > p {
+  grid-area: 2 / 1;
+}
+
+.share > p:has(+ p:not(:empty)) {
+  visibility: hidden;
+}
+
+.film {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+}
+
+.film button {
+  flex: none;
+}
+
+.film:not([data-stage="ready"]) button {
+  font-weight: 700;
+}
+
+/* Two rows of it are no higher than a button. */
+.film p {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.panel:has(.film) :is(button, input):not(.share *) {
+  scroll-margin-bottom: 154px;
+}
+
+/* On a film there are no stamps to take off. */
+.panel:has(.film-view) .settings .hint {
+  visibility: hidden;
+}
+
+.film-view {
+  display: grid;
+  background: var(--salmon);
+  box-shadow: var(--shadow);
+}
+
+/* The envelope lies on the film until that begins. */
+.film-view > :is(canvas, video) {
+  grid-area: 1 / 1;
+  width: 100%;
+  height: 100%;
+}
+
+.film-play {
+  z-index: 1;
+  grid-area: 1 / 1;
+  align-self: end;
+  justify-self: start;
+  min-width: 72px;
+  min-height: 44px;
+  margin: 12px;
+  background: var(--white);
+  box-shadow: var(--shadow);
+  outline: 1px solid var(--ink);
+  font-weight: 700;
+  text-align: center;
+}
+
+.film-play[data-playing="true"]:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* Footer */
 
 .footer {

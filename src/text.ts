@@ -122,6 +122,23 @@ export const text = {
     copied: "已複製。",
     copyFailed: "無法自動複製，請選取下面的文字複製。",
   },
+  film: {
+    make: "做成影片",
+    making: "影片製作中",
+    alt: "你的回信影片",
+    noSound: "影片沒有聲音，可以在 Instagram 加上一首歌。",
+    share: "分享影片",
+    shareFailed: "沒有分享成功，請再試一次，或先把影片存下來。",
+    save: "存成影片",
+    downloadStarted: "已開始下載。",
+    // Only the share sheet of an iPhone puts a video among the photos. A long press, as for a picture, does nothing.
+    downloadStartedApple: "想放進相簿，請按「分享影片」。下載的檔案在「檔案」App 的「下載項目」裡。",
+    saveFailed: "沒有存成功，請再試一次。",
+    back: "回到圖片",
+    play: "播放",
+    pause: "暫停",
+    failed: "影片沒有做成功，圖片還是可以分享。",
+  },
   caption: {
     thanks: "謝謝甜約翰，陪我們走過最初的十年。",
     yearLine: (year: number, cities: readonly string[]) => (cities.length === 0 ? `${year}` : `${year} ${cities.join("、")}`),

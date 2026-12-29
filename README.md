@@ -10,7 +10,7 @@ A fan-made page for the Taiwanese band Sweet John: pick the shows you were at, g
 
 ## 你的東西留在你的手機裡
 
-沒有帳號，也沒有伺服器。選了哪些場次、署名和照片，都只存在你的瀏覽器裡；圖片也是在你的手機上畫出來的。唯一的外部連線是 Google Fonts 的字體檔。
+沒有帳號，也沒有伺服器。選了哪些場次、署名和照片，都只存在你的瀏覽器裡；圖片和影片也是在你的手機上做出來的。唯一的外部連線是 Google Fonts 的字體檔。
 
 ## 場次資料
 
@@ -52,7 +52,7 @@ pnpm build
 | --- | --- |
 | `src/art/` | 郵票圖案，以及把信畫在 canvas 上的程式 |
 | `src/lib/`、`src/state/` | 清單的分組與搜尋、瀏覽器裡的儲存 |
-| `src/share/` | 分享、存圖與貼文文字 |
+| `src/share/` | 分享、存圖、影片檔與貼文文字 |
 | `src/ui/` | 畫面 |
 | `src/text.ts` | 網頁上的所有文字 |
 
@@ -60,4 +60,4 @@ pnpm build
 
 ## 素材
 
-郵票圖案是為這個網頁重新畫的。字體來自 Google Fonts，採用 SIL Open Font License：Noto Serif TC、Noto Serif JP、芫荽 Iansui、Klee One、Nothing You Could Do。
+郵票圖案是為這個網頁重新畫的。字體來自 Google Fonts，採用 SIL Open Font License：Noto Serif TC、Noto Serif JP、芫荽 Iansui、Klee One、Nothing You Could Do。影片檔用未經修改的 [Mediabunny](https://github.com/Vanilagy/mediabunny) 寫成，採用 MPL-2.0。

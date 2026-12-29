@@ -6,6 +6,7 @@ import { Choice } from "../Choice.tsx";
 import { useValue } from "../value.ts";
 import { Actions } from "./Actions.tsx";
 import { CoverStamps } from "./CoverStamps.tsx";
+import { FilmPlace } from "./FilmPlace.tsx";
 import { Finished } from "./Finished.tsx";
 import { letter } from "./letter.ts";
 import { LetterView } from "./LetterView.tsx";
@@ -32,7 +33,9 @@ export function ImagePanel({ notice }: { notice?: ReactNode }) {
         value={options.design}
         onChange={store.setDesign}
       />
-      <LetterView onEmptyCover={() => photoInput.current?.click()} />
+      <FilmPlace>
+        <LetterView onEmptyCover={() => photoInput.current?.click()} />
+      </FilmPlace>
       {options.design === "cover" && (
         <>
           <PhotoPicker input={photoInput} />

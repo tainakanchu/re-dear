@@ -20,6 +20,8 @@ const HEIGHT = 780;
 const FLAP = 484;
 /** The dark lining begins this far from the sides, so that the sheet covers it when it is out. */
 const LINING = 98;
+/** Along the two sides of the flap it shows as a narrow edge, so that the envelope can be made out from afar. */
+const EDGE = 12;
 /** How much of the sheet can be seen in the open envelope, below the fold. */
 const PEEK = 46;
 
@@ -32,45 +34,50 @@ const foldOf = ({ pocket: [side] }: Page): number => side - 22;
 /** From where the sheet is when it is in the envelope to its place on the image. */
 const sheetTravel = (page: Page): number => foldOf(page) + PEEK - page.paper.y;
 
-/** A flap in its own plane, y down from the fold. The lines of a smaller one run beside those of the full size. */
-function flapShape(ctx: Context2D, { width }: Page, inset: number): void {
+/**
+ * A flap in its own plane, y down from the fold. The lines of a smaller one run beside those of the full size, and so do
+ * those of the edge that reaches out `below` it.
+ */
+function flapShape(ctx: Context2D, { width }: Page, inset: number, below: number): void {
   const [left, right, middle] = [inset - OVER, width + OVER - inset, width / 2];
-  const tip = (FLAP * (middle - left)) / (middle + OVER);
-  const shoulder = inset > 0 ? 0 : 16;
+  const tip = (FLAP * (middle - left)) / (middle + OVER) + below;
+  const shoulder = inset > 0 ? 0 : 16 + below;
+  // What reaches out below keeps clear of the fold.
+  const top = below > 0 ? 4 : 0;
   // The tip is cut round.
   const round = 48 / (middle - left);
   const slope = tip - shoulder;
   ctx.beginPath();
-  ctx.moveTo(left, 0);
+  ctx.moveTo(left, top);
   ctx.lineTo(left, shoulder);
   ctx.lineTo(middle - (middle - left) * round, tip - slope * round);
   ctx.quadraticCurveTo(middle, tip, middle + (right - middle) * round, tip - slope * round);
   ctx.lineTo(right, shoulder);
-  ctx.lineTo(right, 0);
+  ctx.lineTo(right, top);
   ctx.closePath();
 }
 
 /** `turn` is the angle of the flap in radians: 0 lies on the envelope, half a turn lies open above it. */
-function drawFlap(ctx: Context2D, page: Page, turn: number, rim: number): void {
+function drawFlap(ctx: Context2D, page: Page, turn: number, edge: number): void {
   const [flat, high] = [Math.cos(turn), Math.sin(turn)];
-  const fill = (color: string, inset: number, x: number, y: number) => {
+  const fill = (color: string, inset: number, x: number, y: number, below = 0) => {
     ctx.save();
     ctx.translate(0, foldOf(page));
     ctx.transform(1, 0, x, y, 0, 0);
-    flapShape(ctx, page, inset);
+    flapShape(ctx, page, inset, below);
     ctx.restore();
     ctx.fillStyle = color;
     ctx.fill();
   };
   if (flat >= 0) {
     // Even a closed flap stands off a little.
-    const height = Math.max(high, 0.05);
+    const height = Math.max(high, 0.09);
     fill(SHADOW, 0, height * LIGHT.x, flat + height * LIGHT.y);
+    fill(palette.ink, 0, 0, flat, edge);
     fill(palette.salmonDeep, 0, 0, flat);
     return;
   }
-  // Open, it lies salmon on salmon: only a narrow shadow tells it from the ground.
-  if (rim > 0) fill(SHADOW, -rim, 0, flat);
+  if (edge > 0) fill(palette.ink, 0, 0, flat, edge);
   fill(palette.salmon, 0, 0, flat);
   fill(palette.ink, LINING, 0, flat);
   // The inside turns to the light only when the flap comes down.
@@ -82,16 +89,16 @@ function drawFlap(ctx: Context2D, page: Page, turn: number, rim: number): void {
 }
 
 /** What lies behind the sheet. */
-function drawBack(ctx: Context2D, page: Page, turn: number, rim: number): void {
+function drawBack(ctx: Context2D, page: Page, turn: number, edge: number): void {
   const { width } = page;
   const fold = foldOf(page);
   const [left, right, bottom] = [-OVER, width + OVER, fold + HEIGHT];
-  polygon(ctx, SHADOW, left + 10, fold + 14, right + 10, fold + 14, right + 10, bottom + 14, left + 10, bottom + 14);
+  polygon(ctx, SHADOW, left + 16, fold + 22, right + 16, fold + 22, right + 16, bottom + 22, left + 16, bottom + 22);
   // On the side of the light there is no shadow, only the edge of the paper.
   polygon(ctx, SHADOW, left - 3, fold + 14, left, fold + 14, left, bottom, left - 3, bottom);
   polygon(ctx, palette.salmon, left, fold, right, fold, right, bottom, left, bottom);
   const open = Math.cos(turn) < 0;
-  if (open) drawFlap(ctx, page, turn, rim);
+  if (open) drawFlap(ctx, page, turn, edge);
   // The lining goes on behind the pocket; while the flap is closed its edge keeps clear of the fold.
   const [from, to, top] = [LINING - OVER, width + OVER - LINING, fold + (open ? -1 : 3)];
   polygon(ctx, palette.ink, from, top, to, top, to, fold + 240, from, fold + 240);
@@ -116,7 +123,7 @@ function drawFront(ctx: Context2D, page: Page, turn: number): void {
   ctx.closePath();
   ctx.fillStyle = palette.salmon;
   ctx.fill();
-  if (Math.cos(turn) >= 0) drawFlap(ctx, page, turn, 0);
+  if (Math.cos(turn) >= 0) drawFlap(ctx, page, turn, EDGE);
 }
 
 /**
@@ -125,8 +132,8 @@ function drawFront(ctx: Context2D, page: Page, turn: number): void {
  */
 export function drawEnvelope(ctx: Context2D, page: Page, { flap, out }: EnvelopeState, drawSheet: () => void): void {
   const turn = Math.PI * flap;
-  // The sheet presses the open flap flat.
-  drawBack(ctx, page, turn, 7 * (1 - out));
+  // The finished picture has no such edge beside the sheet: it goes while the sheet comes out.
+  drawBack(ctx, page, turn, EDGE * (1 - out));
   ctx.save();
   ctx.beginPath();
   ctx.rect(-page.width, -2 * page.height, 3 * page.width, 2 * page.height + foldOf(page) + HEIGHT - 20);
