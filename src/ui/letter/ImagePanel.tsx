@@ -1,8 +1,10 @@
 import { useRef, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { LIMITS, type ImageDesign, type ImageSize } from "../../../shared/types.ts";
 import { store } from "../../state/index.ts";
 import { text } from "../../text.ts";
 import { Choice } from "../Choice.tsx";
+import { glide } from "../motion.ts";
 import { useValue } from "../value.ts";
 import { Actions } from "./Actions.tsx";
 import { CoverStamps } from "./CoverStamps.tsx";
@@ -24,11 +26,19 @@ const sizes = (["story", "feed"] satisfies ImageSize[]).map((value) => ({ value,
 export function ImagePanel({ notice }: { notice?: ReactNode }) {
   const { options, missing } = useValue(letter);
   const photoInput = useRef<HTMLInputElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  function setSize(size: ImageSize) {
+    const besides = panel.current?.querySelectorAll(".settings, .share, .more, .finished, .photo, .cover-stamps") ?? [];
+    glide(besides, () => flushSync(() => store.setSize(size)));
+  }
+
   return (
-    <div className="panel">
+    <div ref={panel} className="panel">
       <Choice
         className="designs"
         label={image.designLabel}
+        sliding
         options={designs}
         value={options.design}
         onChange={store.setDesign}
@@ -45,9 +55,10 @@ export function ImagePanel({ notice }: { notice?: ReactNode }) {
       <div className="settings">
         <Choice
           label={image.sizeLabel}
+          sliding
           options={sizes}
           value={options.size}
-          onChange={store.setSize}
+          onChange={setSize}
         />
         <label>
           <span className="field-label">{image.nameLabel}</span>

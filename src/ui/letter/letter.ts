@@ -11,6 +11,7 @@ import {
   type ShareResult,
 } from "../../share/image.ts";
 import { store } from "../../state/index.ts";
+import { quiet } from "../motion.ts";
 import { createValue } from "../value.ts";
 import { readPhoto } from "./photo.ts";
 
@@ -62,6 +63,9 @@ function read(): Letter {
 /** The letter as it stands, with the picture of it that is kept ready to send. */
 export const letter = createValue<Letter>(read());
 
+/** Something else every time the letter has gone out to another app. */
+export const sent = createValue<object | null>(null);
+
 /** Leaves the letter alone when it has changed since `options`. */
 function report(options: Options, news: Partial<Letter>): void {
   const current = letter.get();
@@ -75,6 +79,8 @@ let stalled = false;
 const canvas = document.createElement("canvas");
 
 async function make(options: Options): Promise<void> {
+  await quiet();
+  if (letter.get().options !== options) return;
   const fonts = loadLetterFonts(options, LATE_MS);
   const patience = new Promise<true>((resolve) => setTimeout(resolve, stalled ? 1500 : PATIENCE_MS, true));
   const dawdling = setTimeout(() => report(options, { slow: true }), SLOW_MS);
@@ -145,6 +151,7 @@ export async function share(): Promise<ShareResult | null> {
   }
   const shared = await shareImage(png, filename(options));
   report(options, { shared });
+  if (shared === "shared") sent.set({});
   return shared;
 }
 

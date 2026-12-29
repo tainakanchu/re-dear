@@ -1,19 +1,28 @@
+import { useEffect, useRef } from "react";
 import { text } from "../../text.ts";
 import { hush, say } from "../quiet.ts";
 import { useValue } from "../value.ts";
 import { dropFilm } from "./film.ts";
-import { letter, share } from "./letter.ts";
+import { letter, sent, share } from "./letter.ts";
 import { LetterDialog } from "./LetterDialog.tsx";
 import { Preview } from "./Preview.tsx";
+import type { Stage } from "./stage.ts";
+import { useArrivals } from "./useArrivals.ts";
 import { useSheet } from "./useSheet.ts";
 
 /** On phones: the letter in small, always in reach. */
 export function BottomBar() {
   const { options, missing, png, slow, failed } = useValue(letter);
   const sheet = useSheet();
+  const bar = useRef<HTMLDivElement>(null);
+  const small = useRef<HTMLSpanElement>(null);
+  const stage = useRef<Stage>(null);
+  const shown = useArrivals(options, bar, small);
+
+  useEffect(() => sent.subscribe(() => stage.current?.post()), []);
 
   // Before the first stamp there is no letter to keep in reach.
-  if (missing === "stamp" && !sheet.open) return null;
+  const away = missing === "stamp" && !sheet.open;
 
   function open() {
     hush();
@@ -32,22 +41,26 @@ export function BottomBar() {
   }
 
   return (
-    <div className="bar">
-      <button type="button" className="bar-letter" id="letter" onClick={open}>
-        <Preview options={options} label={text.image.previewAlt} />
-        <span>{text.image.open}</span>
-      </button>
-      <button
-        type="button"
-        className="button"
-        // Without a photo or after a failure the tap still leads somewhere: to the sheet.
-        aria-disabled={!png && !missing && !failed}
-        data-waiting={slow || missing !== null}
-        onClick={() => void send()}
-      >
-        {text.image.share}
-      </button>
-      {sheet.open && <LetterDialog onClose={sheet.hide} />}
-    </div>
+    <>
+      <div ref={bar} className="bar" inert={away} data-away={away}>
+        <button type="button" className="bar-letter" id="letter" onClick={open}>
+          <span ref={small} className="bar-picture">
+            <Preview options={shown} label={text.image.previewAlt} stage={stage} />
+          </span>
+          <span>{text.image.open}</span>
+        </button>
+        <button
+          type="button"
+          className="button"
+          // Without a photo or after a failure the tap still leads somewhere: to the sheet.
+          aria-disabled={!png && !missing && !failed}
+          data-waiting={slow || missing !== null}
+          onClick={() => void send()}
+        >
+          {text.image.share}
+        </button>
+      </div>
+      <LetterDialog open={sheet.open} atOnce={sheet.swiped} onClose={sheet.hide} />
+    </>
   );
 }

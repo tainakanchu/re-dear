@@ -91,7 +91,9 @@ export function OwnShows({ own, form, onForm }: OwnShowsProps) {
 function Row({ show: { id, date, title, city, motif }, onEdit }: { show: OwnShow; onEdit: () => void }) {
   return (
     <div className="own-show">
-      <SceneSvg scene={stampPicture(motif)} />
+      <span className="own-stamp" data-stamp={id}>
+        <SceneSvg scene={stampPicture(motif)} />
+      </span>
       <p>
         <strong>{title}</strong>
         <span>{[formatDate(date), city].filter(Boolean).join(" ")}</span>

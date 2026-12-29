@@ -1,66 +1,45 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, type RefObject } from "react";
 import type { PlacedStamp } from "../../art/layout.ts";
-import { imageSize, loadLetterFonts, renderLetter, type LetterOptions } from "../../art/letter.ts";
-import { LATE_MS } from "./letter.ts";
+import { imageSize, loadLetterFonts } from "../../art/letter.ts";
+import { LATE_MS, type Options } from "./letter.ts";
+import { createStage, type Stage } from "./stage.ts";
 
 interface PreviewProps {
-  options: LetterOptions;
+  options: Options;
   label: string;
-  /** Told where the stamps are, in pixels of the full image. */
-  onDrawn?: (stamps: readonly PlacedStamp[]) => void;
+  /** Filled with what else can be done with the letter on the page. */
+  stage?: RefObject<Stage | null>;
+  /** Whether the letter changes with a movement. */
+  moves?: boolean;
+  /** Told where the stamps are, in pixels of the full image. Has to stay the same function. */
+  onPlaced?: (stamps: readonly PlacedStamp[]) => void;
 }
 
 /** A letter on the page, drawn by the same code as the picture that is sent. */
-export function Preview({ options, label, onDrawn }: PreviewProps) {
-  const [settled, setSettled] = useState<LetterOptions>();
+export function Preview({ options, label, stage, moves = false, onPlaced }: PreviewProps) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const own = useRef<Stage>(null);
+  const current = stage ?? own;
   const { width, height } = imageSize(options.size);
 
-  useEffect(() => {
-    // Drawn at once in whatever is there, and again when its fonts have come. Safari never fires loadingdone.
-    let current = true;
-    void loadLetterFonts(options, LATE_MS).then(() => current && setSettled(options));
-    return () => void (current = false);
-  }, [options]);
-  const withFonts = settled === options;
-
-  useEffect(() => {
-    const element = canvas.current;
-    const ctx = element?.getContext("2d");
-    if (!element || !ctx) return;
-    let inView = false;
-    let drawnWidth = 0;
-    const draw = () => {
-      const pixels = Math.min(width, Math.round(element.clientWidth * window.devicePixelRatio));
-      if (!inView || pixels === drawnWidth) return;
-      drawnWidth = pixels;
-      element.width = pixels;
-      element.height = Math.round((pixels * height) / width);
-      ctx.scale(pixels / width, element.height / height);
-      const { stamps } = renderLetter(ctx, options);
-      onDrawn?.(stamps);
-    };
-    // Reports only after the tap that changed the letter is on the screen, so drawing never holds a tap up.
-    const view = new IntersectionObserver((entries) => {
-      inView = entries.at(-1)?.isIntersecting ?? false;
-      draw();
-    });
-    const size = new ResizeObserver(draw);
-    view.observe(element);
-    size.observe(element);
+  useLayoutEffect(() => {
+    if (!canvas.current) return;
+    const created = createStage(canvas.current, { moves, onPlaced });
+    current.current = created;
     return () => {
-      view.disconnect();
-      size.disconnect();
+      created.dispose();
+      current.current = null;
     };
-  }, [options, withFonts, width, height, onDrawn]);
+  }, [current, moves, onPlaced]);
+
+  useLayoutEffect(() => {
+    // Drawn at once in whatever is there, and again when its fonts have come. Safari never fires loadingdone.
+    current.current?.show(options, loadLetterFonts(options, LATE_MS));
+  }, [current, options]);
 
   return (
-    <canvas
-      ref={canvas}
-      className="preview"
-      role="img"
-      aria-label={label}
-      style={{ aspectRatio: `${width} / ${height}` }}
-    />
+    <div className="preview" role="img" aria-label={label} style={{ aspectRatio: `${width} / ${height}` }}>
+      <canvas ref={canvas} lang="" />
+    </div>
   );
 }

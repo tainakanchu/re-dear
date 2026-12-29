@@ -2,6 +2,7 @@ import { box, fill } from "../art/draw.ts";
 import { motifById } from "../art/motifs.ts";
 import { drawScene, type Scene } from "../art/scene.ts";
 import { STAMP, stampScene, type StampItem, type StampState } from "../art/stamp.ts";
+import { quiet } from "./motion.ts";
 
 /** The drawing on the stamp of a show: its own, or that of its tour. */
 export const motifOf = ({ motif, tour }: StampItem): string => motif ?? tour?.motif ?? "";
@@ -27,12 +28,30 @@ export function stampPicture(motif: string): Scene {
   return scene;
 }
 
+interface StampParts {
+  stamp: Scene;
+  shadow: Scene;
+}
+
+const parts = new Map<string, StampParts>();
+
+/** The same in two parts, so that the stamp can be lifted off its shadow. */
+export function stampParts(motif: string): StampParts {
+  let both = parts.get(motif);
+  if (!both) {
+    const { shapes, ...size } = stampPicture(motif);
+    both = { stamp: { ...size, shapes: shapes.slice(1) }, shadow: { ...size, shapes: shapes.slice(0, 1) } };
+    parts.set(motif, both);
+  }
+  return both;
+}
+
 const printed = new Set<string>();
 
 /**
  * The pale prints of empty places, as in a stamp album: one small bitmap per drawing, set as the
- * background of every [data-print] with its name. The list can have hundreds of places, so none of
- * them carries a drawing of its own.
+ * background of the place in every [data-print] with its name. The list can have hundreds of places,
+ * so none of them carries a drawing of its own.
  */
 export async function printPlaces(motifs: Iterable<string>): Promise<void> {
   const rules = new CSSStyleSheet();
@@ -41,6 +60,7 @@ export async function printPlaces(motifs: Iterable<string>): Promise<void> {
   for (const motif of motifs) {
     if (printed.has(motif)) continue;
     printed.add(motif);
+    await quiet();
     // One per task, so that the page can answer in between.
     await new Promise((resolve) => setTimeout(resolve));
     const canvas = document.createElement("canvas");
@@ -51,7 +71,7 @@ export async function printPlaces(motifs: Iterable<string>): Promise<void> {
     // The dashed edge is left to the page, which draws it sharp at every size.
     const shapes = unlettered(motif, "slot").shapes.filter((shape) => shape.kind !== "path" || !shape.dash);
     drawScene(ctx, { ...STAMP, shapes }, { x: 0, y: 0, scale });
-    rules.insertRule(`[data-print="${motif}"] { background-image: url("${canvas.toDataURL()}") }`);
+    rules.insertRule(`[data-print="${motif}"]::before { background-image: url("${canvas.toDataURL()}") }`);
   }
 }
 

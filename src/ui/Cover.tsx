@@ -1,10 +1,13 @@
-import { useMemo, type CSSProperties } from "react";
+import { useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
 import { shows } from "../../shared/data.ts";
-import { imageSize } from "../art/letter.ts";
+import { imageSize, loadLetterFonts } from "../art/letter.ts";
 import { isInsideApp } from "../share/image.ts";
 import { text } from "../text.ts";
+import { ByHand } from "./ByHand.tsx";
 import { letter } from "./letter/letter.ts";
 import { Preview } from "./letter/Preview.tsx";
+import type { Stage } from "./letter/stage.ts";
+import { beginWhen, opening } from "./opening.ts";
 import { listedItem } from "./shows.ts";
 import { useValue } from "./value.ts";
 
@@ -30,6 +33,21 @@ export function Cover() {
     return missing === "photo" ? { ...options, design: "stamps" as const } : options;
   }, [options, missing]);
   const { width, height } = imageSize(shown.size);
+  const state = useValue(opening);
+  const stage = useRef<Stage>(null);
+  const first = useRef(shown);
+
+  useLayoutEffect(() => {
+    if (state === "closed") {
+      stage.current?.close();
+      void beginWhen(loadLetterFonts(first.current));
+    } else if (state === "begun") {
+      stage.current?.open();
+    } else {
+      stage.current?.finish();
+    }
+  }, [state]);
+
   return (
     <header className="cover">
       <p className="cover-note">{cover.unofficial}</p>
@@ -37,9 +55,7 @@ export function Cover() {
         <h1>
           <span className="cover-title">
             {cover.title}
-            <span className="cover-by-hand" lang="en">
-              {cover.titleByHand}
-            </span>
+            <ByHand>{cover.titleByHand}</ByHand>
           </span>
           <span className="cover-subtitle">{cover.subtitle}</span>
         </h1>
@@ -59,7 +75,11 @@ export function Cover() {
         </a>
       </div>
       <div className="cover-letter" style={{ "--ratio": width / height } as CSSProperties}>
-        <Preview options={shown} label={missing === "stamp" ? cover.sampleAlt : text.image.previewAlt} />
+        <Preview
+          options={shown}
+          label={missing === "stamp" ? cover.sampleAlt : text.image.previewAlt}
+          stage={stage}
+        />
       </div>
     </header>
   );

@@ -1,12 +1,14 @@
-import { memo, useId } from "react";
+import { memo, useId, type CSSProperties } from "react";
 import type { Show } from "../../../shared/types.ts";
 import { formatDate } from "../../lib/format.ts";
 import { store } from "../../state/index.ts";
 import { text } from "../../text.ts";
 import { Icon } from "../icons.tsx";
+import { Laid } from "../Laid.tsx";
 import { listedItem, showName, toggleShow } from "../shows.ts";
 import { useStore } from "../useStore.ts";
 import { Clauses } from "./Clauses.tsx";
+import { Fold } from "./Fold.tsx";
 
 interface FestivalsProps {
   year: number;
@@ -39,9 +41,16 @@ export const Festivals = memo(function Festivals({ year, festivals, alwaysOpen }
           </button>
         )}
       </h4>
-      <ul id={list} hidden={!open}>
-        {open && festivals.map((show) => <Row key={show.id} show={show} />)}
-      </ul>
+      {/* Search results do not unfold, they are there at once. */}
+      <Fold key={String(alwaysOpen)} id={list} open={open}>
+        <ul>
+          {festivals.map((show, i) => (
+            <li key={show.id} style={{ "--nth": i } as CSSProperties}>
+              <Row show={show} />
+            </li>
+          ))}
+        </ul>
+      </Fold>
     </section>
   );
 });
@@ -49,15 +58,17 @@ export const Festivals = memo(function Festivals({ year, festivals, alwaysOpen }
 const Row = memo(function Row({ show }: { show: Show }) {
   const on = useStore((state) => state.shows.includes(show.id));
   return (
-    <li>
-      <button type="button" className="row" aria-pressed={on} title={show.venue} onClick={() => toggleShow(show.id)}>
-        <span className="row-mark">{on && <Icon name="check" />}</span>
-        <span className="row-date">{formatDate(show.date)}</span>
-        <span className="row-name">
-          <Clauses>{showName(listedItem(show.id))}</Clauses>
-        </span>
-        <span className="row-city">{show.city}</span>
-      </button>
-    </li>
+    <button type="button" className="row" aria-pressed={on} title={show.venue} onClick={() => toggleShow(show.id)}>
+      <span className="row-place" data-stamp={show.id}>
+        <Laid on={on} className="row-mark">
+          <Icon name="check" />
+        </Laid>
+      </span>
+      <span className="row-date">{formatDate(show.date)}</span>
+      <span className="row-name">
+        <Clauses>{showName(listedItem(show.id))}</Clauses>
+      </span>
+      <span className="row-city">{show.city}</span>
+    </button>
   );
 });

@@ -23,6 +23,15 @@
   --left: max(var(--frame), env(safe-area-inset-left));
   --gutter: clamp(12px, 3.4vw, 44px);
 
+  /* Paper that is put down slows down; what goes away takes less time than what comes. */
+  --ease-paper: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-leave: cubic-bezier(0.5, 0, 0.8, 0.4);
+  --time-press: 120ms;
+  --time-put-on: 200ms;
+  --time-short: 260ms;
+  --time-move: 420ms;
+  --time-page: 600ms;
+
   /* Heights of what stays in view while the list scrolls. */
   --tools: 60px;
   --rail: 45px;
@@ -42,6 +51,17 @@
 
   :root:has(.picker[data-spanning="true"]) {
     --tools: 64px;
+  }
+}
+
+/* Every movement on the page takes its time from here. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --time-press: 0ms;
+    --time-put-on: 0ms;
+    --time-short: 0ms;
+    --time-move: 0ms;
+    --time-page: 0ms;
   }
 }
 
@@ -198,6 +218,7 @@ label {
   border: 1.5px solid var(--ink);
   border-radius: 2px;
   background: var(--ink);
+  box-shadow: var(--shadow);
   color: var(--white);
   font-size: 17px;
   font-weight: 600;
@@ -209,6 +230,29 @@ label {
 .button[data-waiting="true"] {
   border-color: var(--grey);
   background: var(--grey);
+}
+
+/* Pressed like paper: a pixel down, closer to its shadow. A place for a stamp gives a little. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(button, .button) {
+    transition: translate var(--time-press) var(--ease-paper);
+  }
+
+  :is(button, .button):active {
+    translate: 0 1px;
+  }
+
+  .button:active {
+    box-shadow: 2px 2px 0 rgb(38 39 38 / 0.16);
+  }
+
+  :is(.stamp, .single):active {
+    translate: none;
+  }
+
+  :is(.stamp, .single):active .stamp-paper {
+    scale: 0.96;
+  }
 }
 
 .button-plain {
@@ -328,9 +372,49 @@ textarea:focus-visible {
   outline-offset: 3px;
 }
 
-/* A ring outside would be cut off where the row scrolls sideways. */
+/* A switch: the field of the chosen option lies between the options and their words, and slides. */
+.switch {
+  position: relative;
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  border: 1px solid var(--mist);
+  background: var(--white);
+}
+
+.switch input {
+  inset: -1px;
+  width: calc(100% + 2px);
+  height: calc(100% + 2px);
+}
+
+.switch label + label {
+  margin: 0;
+  box-shadow: -1px 0 var(--mist);
+}
+
+.switch label > span,
+.switch input:checked + span {
+  position: relative;
+  z-index: 1;
+  min-height: 42px;
+  border: 0;
+  background: none;
+}
+
+.switch-mark {
+  position: absolute;
+  inset: -1px;
+  grid-column: var(--at) / span 1;
+  border: 1.5px solid var(--ink);
+  background: var(--salmon);
+  pointer-events: none;
+}
+
+/* A ring outside would be cut off where the row scrolls sideways, or covered by what comes next. */
 .areas input:focus-visible + span,
-.rail button:focus-visible {
+.rail button:focus-visible,
+.letter-dialog header button:focus-visible {
   outline-offset: -3px;
 }
 
@@ -373,10 +457,25 @@ textarea:focus-visible {
 }
 
 .cover-by-hand {
+  position: relative;
   font: 400 0.5em/1 var(--latin-hand);
   letter-spacing: 0;
   white-space: nowrap;
   rotate: -5deg;
+}
+
+/* Until it has been written there is only the paper that it is written on. */
+.cover-by-hand[data-written="false"] > span {
+  opacity: 0;
+}
+
+.cover-by-hand canvas {
+  position: absolute;
+  top: -0.6em;
+  left: -0.4em;
+  width: calc(100% + 1em);
+  height: 2.2em;
+  pointer-events: none;
 }
 
 .cover-subtitle {
@@ -408,8 +507,25 @@ textarea:focus-visible {
 }
 
 .preview {
-  display: block;
+  position: relative;
   width: 100%;
+}
+
+/* Its height comes from its own pixels: on the way from one size to the other it can be higher than its place. */
+.preview canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+/* A stamp on its way to the letter. */
+.flight {
+  position: fixed;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  pointer-events: none;
 }
 
 @media (min-width: 720px) {
@@ -461,6 +577,8 @@ textarea:focus-visible {
   min-width: 0;
   padding: var(--gutter) var(--gutter) 48px;
   background: var(--paper);
+  /* The paper goes on behind the footer: when the last fold opens or closes, its end is where the footer is. */
+  box-shadow: 0 100vh var(--paper);
 }
 
 .picker {
@@ -491,9 +609,13 @@ textarea:focus-visible {
 }
 
 .doors label > span {
-  min-height: 60px;
   font: 500 20px/1.2 var(--serif);
   letter-spacing: 0.06em;
+}
+
+.doors label > span,
+.doors input:checked + span {
+  min-height: 58px;
 }
 
 .start {
@@ -645,7 +767,6 @@ textarea:focus-visible {
   position: sticky;
   z-index: 2;
   top: var(--tools);
-  display: flex;
   height: var(--rail);
   margin: 0 calc(-1 * var(--gutter));
   padding: 0 var(--gutter);
@@ -659,20 +780,34 @@ textarea:focus-visible {
   display: none;
 }
 
+.rail-years {
+  position: relative;
+  display: flex;
+  width: max-content;
+  height: 100%;
+  font: 500 16px/1 var(--serif);
+}
+
 .rail button {
   flex: none;
-  min-width: 52px;
+  width: 3.25em;
   color: var(--grey);
-  font: 500 16px/1 var(--serif);
   text-align: center;
 }
 
 .rail button[aria-current] {
   color: var(--ink);
   font-weight: 700;
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 7px;
+}
+
+/* Below the current year. */
+.rail-line {
+  position: absolute;
+  top: calc(50% + 0.75em);
+  left: calc(var(--at) * 3.25em + 0.5em);
+  width: 2.25em;
+  height: 2px;
+  background: var(--ink);
 }
 
 .list {
@@ -818,21 +953,40 @@ textarea:focus-visible {
 
 .stamp-paper {
   position: absolute;
+  z-index: 0;
   inset: 0;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  padding: 0 0 5cqi 7cqi;
-  border: 1.5px dashed var(--mist);
-  background: var(--white) 0 0 / 100% 100% no-repeat;
+  padding: 0 0 calc(5cqi + 1.5px) calc(7cqi + 1.5px);
+  /* A stamp that is lifted off stays above its neighbours until it is gone. */
+  transition:
+    rotate var(--time-put-on) var(--ease-paper),
+    scale var(--time-press) var(--ease-paper),
+    z-index 0s var(--time-press);
 }
 
-.stamp-paper svg {
+/* The place with its pale print. */
+.stamp-paper::before {
   position: absolute;
-  z-index: -1;
+  inset: 0;
+  border: 1.5px dashed var(--mist);
+  background: var(--white) 0 0 / 100% 100% no-repeat;
+  content: "";
+}
+
+.stamp-picture,
+.stamp-shadow,
+.stamp-picture svg {
+  position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+}
+
+.stamp-title,
+.stamp-date {
+  position: relative;
 }
 
 .stamp-title {
@@ -850,14 +1004,54 @@ textarea:focus-visible {
 
 [aria-pressed="true"] .stamp-paper {
   z-index: 1;
-  border-color: transparent;
-  background: none;
   rotate: var(--tilt);
+  transition:
+    rotate var(--time-put-on) var(--ease-paper),
+    scale var(--time-press) var(--ease-paper);
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  [data-fresh="true"] .stamp-paper {
-    animation: put-on 180ms ease-out;
+/* Seen until the stamp covers it. */
+[aria-pressed="true"] .stamp-paper::before {
+  opacity: 0;
+  transition: opacity 0s var(--time-press);
+}
+
+/* What is laid on the page, like a stamp on its place: held over it first, then put down; lifted off when it goes. */
+.laid {
+  transition-duration: var(--time-put-on);
+  transition-property: opacity, rotate, scale;
+  transition-timing-function: var(--ease-paper);
+}
+
+.laid[data-away="true"] {
+  opacity: 0;
+  rotate: 5deg;
+  scale: 1.1;
+  transition-duration: var(--time-press);
+  transition-timing-function: var(--ease-leave);
+}
+
+@starting-style {
+  .laid[data-fresh="true"] {
+    opacity: 0;
+    rotate: -6deg;
+    scale: 1.16;
+  }
+}
+
+/* The higher it is held, the further away falls its shadow. An svg element would not move by itself in all browsers. */
+.stamp-shadow {
+  transition: translate var(--time-put-on) var(--ease-paper);
+}
+
+[data-away="true"] > .stamp-shadow {
+  translate: 9% 9%;
+  transition: translate var(--time-press) var(--ease-leave);
+}
+
+@starting-style {
+  [data-fresh="true"] > .stamp-shadow {
+    translate: 14% 14%;
   }
 }
 
@@ -874,13 +1068,6 @@ textarea:focus-visible {
 
   .single {
     grid-template-columns: 84px minmax(0, 1fr);
-  }
-}
-
-@keyframes put-on {
-  from {
-    rotate: 0deg;
-    scale: 1.12;
   }
 }
 
@@ -907,6 +1094,7 @@ textarea:focus-visible {
 
 .fold .icon {
   margin-left: auto;
+  transition: rotate var(--time-move) var(--ease-paper);
 }
 
 .earlier {
@@ -915,6 +1103,38 @@ textarea:focus-visible {
 
 .fold[aria-expanded="true"] .icon {
   rotate: 180deg;
+}
+
+.room-edge,
+.room-inside {
+  display: flow-root;
+}
+
+/* The rows follow, the last of them within 200 ms. */
+.room[data-fresh="true"] li {
+  animation: follow var(--time-press) var(--ease-paper) backwards;
+  animation-delay: calc(min(var(--nth), 8) * var(--time-press) / 12);
+}
+
+@keyframes follow {
+  from {
+    opacity: 0;
+    translate: 0 -10px;
+  }
+}
+
+/* One that is closing takes no room any more; it is only seen until what comes after it has moved up. */
+.room[data-away="true"] {
+  height: 0;
+}
+
+.room[data-away="true"] > .room-edge {
+  overflow: clip;
+  transform: translateY(-100%);
+}
+
+.room[data-away="true"] > .room-edge > .room-inside {
+  transform: translateY(100%);
 }
 
 .fold-names {
@@ -938,24 +1158,27 @@ textarea:focus-visible {
   line-height: 1.35;
 }
 
-.row-mark {
-  display: grid;
-  place-items: center;
+.row-place {
+  position: relative;
   width: 22px;
   height: 28px;
   border: 1.5px dashed var(--grey);
   background: var(--white);
 }
 
+.row-mark {
+  position: absolute;
+  inset: -1.5px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--ink);
+  background: var(--salmon);
+}
+
 .row-mark .icon {
   width: 18px;
   height: 18px;
   stroke-width: 2.6;
-}
-
-.row[aria-pressed="true"] .row-mark {
-  border: 1.5px solid var(--ink);
-  background: var(--salmon);
 }
 
 .row-date {
@@ -1010,8 +1233,12 @@ textarea:focus-visible {
   border-bottom: 1px solid var(--mist);
 }
 
-.own-show svg {
+.own-stamp {
   width: 48px;
+}
+
+.own-stamp svg {
+  display: block;
 }
 
 .own-show p {
@@ -1088,10 +1315,12 @@ textarea:focus-visible {
 /* Says what just happened, above everything that can be pressed */
 
 .quiet {
+  --over: calc(var(--bar) + 8px);
+
   position: fixed;
-  z-index: 6;
+  z-index: 4;
   right: calc(var(--right) + 8px);
-  bottom: calc(var(--bar) + 8px);
+  bottom: var(--over);
   left: calc(var(--left) + 8px);
   display: flex;
   align-items: center;
@@ -1104,12 +1333,19 @@ textarea:focus-visible {
   outline: 1px solid var(--ink);
 }
 
-/* Stays in place without a trace, because screen readers only announce changes in what is there. */
-.quiet[data-empty="true"] {
-  background: none;
-  box-shadow: none;
-  outline: none;
-  pointer-events: none;
+/* Both come up from below the edge of the screen, the quiet one behind the other. */
+.quiet,
+.bar {
+  transition: translate var(--time-move) var(--ease-paper);
+}
+
+.quiet[data-away="true"],
+.bar[data-away="true"] {
+  translate: 0 calc(100% + var(--over, 0px) + 8px);
+  visibility: hidden;
+  transition:
+    translate var(--time-put-on) var(--ease-leave),
+    visibility 0s var(--time-put-on);
 }
 
 .quiet p {
@@ -1129,8 +1365,9 @@ textarea:focus-visible {
 
 @media (min-width: 960px) {
   .quiet {
+    --over: calc(var(--frame) + 16px);
+
     right: auto;
-    bottom: calc(var(--frame) + 16px);
     left: calc(var(--left) + var(--gutter) + 88px);
     min-width: 360px;
   }
@@ -1150,8 +1387,15 @@ textarea:focus-visible {
 }
 
 .letter-paper {
-  box-shadow: var(--shadow);
+  position: relative;
   cursor: pointer;
+}
+
+.letter-shadow {
+  position: absolute;
+  inset: 0;
+  box-shadow: var(--shadow);
+  transform-origin: top;
 }
 
 .picked {
@@ -1247,10 +1491,22 @@ textarea:focus-visible {
 }
 
 .share .quiet {
+  --over: 0px;
+
   position: absolute;
+  z-index: -2;
   right: 0;
   bottom: 100%;
   left: 0;
+}
+
+/* The bar above comes out from behind this. */
+.share::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background: var(--paper);
+  content: "";
 }
 
 .share > p {
@@ -1334,12 +1590,18 @@ textarea:focus-visible {
     grid-column: 1 / -1;
   }
 
-  .side .choice {
-    flex-direction: column;
+  .side .switch {
+    grid-auto-rows: 1fr;
+    grid-auto-flow: row;
   }
 
-  .side .choice label + label {
-    margin: -1px 0 0;
+  .side .switch label + label {
+    box-shadow: 0 -1px var(--mist);
+  }
+
+  .side .switch-mark {
+    grid-row: var(--at) / span 1;
+    grid-column: auto;
   }
 
   .picker {
@@ -1379,7 +1641,6 @@ textarea:focus-visible {
   .rail {
     top: calc(var(--tools) + 16px);
     overflow: visible;
-    flex-direction: column;
     align-self: start;
     height: auto;
     margin: 16px 0 0;
@@ -1387,9 +1648,18 @@ textarea:focus-visible {
     border: 0;
   }
 
+  .rail-years {
+    flex-direction: column;
+  }
+
   .rail button {
-    min-height: 44px;
+    height: 44px;
     text-align: left;
+  }
+
+  .rail-line {
+    top: calc(var(--at) * 44px + 22px + 0.75em);
+    left: 0;
   }
 
   .rail button:focus-visible {
@@ -1427,6 +1697,10 @@ textarea:focus-visible {
   font-weight: 600;
 }
 
+.bar-picture {
+  transform-origin: bottom;
+}
+
 .bar-letter .preview {
   width: auto;
   height: 56px;
@@ -1438,20 +1712,75 @@ textarea:focus-visible {
 }
 
 .letter-dialog {
+  position: fixed;
+  z-index: 8;
+  inset: 0;
+  display: block;
   width: 100%;
   max-width: none;
   height: 100dvh;
   max-height: none;
   margin: 0;
-  padding: var(--top) var(--right) var(--bottom) var(--left);
+  padding: 0;
   border: 0;
-  background: var(--salmon);
+  background: none;
   color: inherit;
-  overflow: hidden;
+  overflow: clip;
 }
 
 .letter-dialog::backdrop {
+  display: none;
+}
+
+/* The page behind it goes dim. */
+.letter-dialog::before {
+  position: absolute;
+  inset: 0;
+  background: rgb(38 39 38 / 0.5);
+  content: "";
+  transition: opacity var(--time-move) var(--ease-paper);
+}
+
+.letter-dialog-sheet {
+  position: relative;
+  height: 100%;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
   background: var(--salmon);
+  transition:
+    rotate var(--time-page) var(--ease-paper),
+    translate var(--time-page) var(--ease-paper);
+}
+
+.letter-dialog[data-away="true"] {
+  pointer-events: none;
+}
+
+.letter-dialog[data-away="true"]::before {
+  opacity: 0;
+  transition: opacity var(--time-short) var(--ease-leave);
+}
+
+.letter-dialog[data-away="true"] > .letter-dialog-sheet {
+  rotate: 2deg;
+  translate: 0 102%;
+  transition-duration: var(--time-short);
+  transition-timing-function: var(--ease-leave);
+}
+
+@starting-style {
+  .letter-dialog[data-fresh="true"]::before {
+    opacity: 0;
+  }
+
+  .letter-dialog[data-fresh="true"] > .letter-dialog-sheet {
+    rotate: -2.5deg;
+    translate: 0 102%;
+  }
+}
+
+.letter-dialog[data-at-once="true"]::before,
+.letter-dialog[data-at-once="true"] > .letter-dialog-sheet {
+  transition: none;
 }
 
 .letter-dialog-paper {
@@ -1565,8 +1894,9 @@ textarea:focus-visible {
 /* Footer */
 
 .footer {
-  max-width: 44em;
-  padding: 24px var(--gutter) calc(var(--bar) + 40px);
+  padding: 24px max(var(--gutter), 100% - 44em) calc(var(--bar) + 40px) var(--gutter);
+  background: var(--salmon);
+  box-shadow: 0 calc(-1 * var(--frame)) var(--salmon);
 }
 
 .footer h2 {
@@ -1617,11 +1947,11 @@ textarea:focus-visible {
     color: var(--ink);
   }
 
-  [aria-pressed="false"]:hover .stamp-paper {
+  [aria-pressed="false"]:hover .stamp-paper::before {
     border-color: var(--salmon-deep);
   }
 
-  .row:hover .row-mark {
+  .row:hover .row-place {
     border-color: var(--ink);
   }
 }

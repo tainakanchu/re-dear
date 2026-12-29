@@ -2,7 +2,7 @@
 import { pieces } from "../lib/phrases.ts";
 import { cssFont, type Font } from "./fonts.ts";
 import { palette } from "./palette.ts";
-import type { Context2D } from "./scene.ts";
+import { LANGUAGE, type Context2D } from "./scene.ts";
 
 /** Width of a text in a font at a size. */
 export type Measure = (text: string, font: Font, size: number) => number;
@@ -10,6 +10,7 @@ export type Measure = (text: string, font: Font, size: number) => number;
 export const measureWith =
   (ctx: Context2D): Measure =>
   (text, font, size) => {
+    ctx.lang = LANGUAGE;
     ctx.font = cssFont(font, size);
     return ctx.measureText(text).width;
   };
@@ -27,6 +28,7 @@ export interface Line {
 }
 
 export function write(ctx: Context2D, { text, font, size, x, y, align = "left", color = palette.ink, maxWidth }: Line): void {
+  ctx.lang = LANGUAGE;
   ctx.font = cssFont(font, size);
   ctx.textAlign = align;
   ctx.textBaseline = "alphabetic";

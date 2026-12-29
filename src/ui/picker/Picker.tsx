@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { albumById, shows, tourById } from "../../../shared/data.ts";
 import { OWN_MOTIFS } from "../../../shared/types.ts";
@@ -7,9 +7,11 @@ import { store } from "../../state/index.ts";
 import { text } from "../../text.ts";
 import { Choice } from "../Choice.tsx";
 import { Icon } from "../icons.tsx";
+import { afterPaint, comeIn, settle } from "../motion.ts";
 import { listedItem } from "../shows.ts";
 import { motifOf, printPlaces } from "../stampPicture.ts";
 import { useStore } from "../useStore.ts";
+import { Fold } from "./Fold.tsx";
 import { OwnShows, type OwnFormState } from "./OwnShows.tsx";
 import { StartLine } from "./StartLine.tsx";
 import { Tools } from "./Tools.tsx";
@@ -22,6 +24,9 @@ const { picker } = text;
 
 const NOTHING: ReadonlySet<string> = new Set();
 
+/** They fill the window, however large it is. */
+const FIRST_YEARS = 3;
+
 /** Every drawing an empty place can show. */
 const motifs = new Set([...shows.map(({ id }) => motifOf(listedItem(id))), ...OWN_MOTIFS]);
 
@@ -32,21 +37,29 @@ export function Picker() {
   /** What was on when "only selected" was turned on: a stamp taken off there keeps its place. */
   const [kept, setKept] = useState(NOTHING);
   const [unfolded, setUnfolded] = useState(false);
+  /** Right after a change only the first years are there. */
+  const [complete, setComplete] = useState(true);
   const [form, setForm] = useState<OwnFormState>(null);
   const section = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
   /** Where the page was before a search, to come back to. */
   const place = useRef(0);
+  const arrival = useRef<Animation>(null);
 
-  const view = useMemo(
-    () => buildPicker(sources, filters, kept, unfolded ? null : era, own),
-    [filters, kept, unfolded, era, own],
-  );
+  const view = useMemo(() => buildPicker(sources, filters, kept, era, own), [filters, kept, era, own]);
   const { spanning, sections } = view;
-  const rail = useMemo(
-    () => (spanning ? [] : sections.flatMap(({ door, years }) => years.map(({ year }) => ({ year, id: `${door}-${year}` })))),
-    [sections, spanning],
-  );
+  /** The years before the chosen album. */
+  const earlier = useMemo(() => {
+    if (view.earlier === 0) return [];
+    const [all] = buildPicker(sources, filters, kept, null).sections;
+    const first = sections[0]?.years[0]?.year ?? Infinity;
+    return all?.years.filter(({ year }) => year < first) ?? [];
+  }, [view, sections, filters, kept]);
+  const rail = useMemo(() => {
+    if (spanning) return [];
+    const listed = sections.flatMap(({ years }) => years);
+    return [...(unfolded ? earlier : []), ...listed].map(({ year }) => ({ year, id: `${filters.door}-${year}` }));
+  }, [sections, spanning, unfolded, earlier, filters.door]);
 
   useEffect(() => {
     void printPlaces(motifs);
@@ -56,7 +69,9 @@ export function Picker() {
     const next = { ...filters, ...patch };
     const willSpan = next.query.trim() !== "" || next.onlySelected;
     if (willSpan && !spanning) place.current = window.scrollY;
-    flushSync(() => {
+    arrival.current?.cancel();
+    // After a search the page goes back to where it was, which may be far down.
+    relist(willSpan || spanning, () => {
       if (patch.onlySelected) setKept(new Set(store.getState().shows));
       store.setFilters(patch);
     });
@@ -67,24 +82,51 @@ export function Picker() {
     // The start of the new list belongs under the tool row, not somewhere above it.
     const top = list.current;
     if (top && top.getBoundingClientRect().top < parseFloat(getComputedStyle(top).scrollMarginTop)) top.scrollIntoView();
+    // What is found while typing is there at once.
+    if (willSpan) return;
+    arrive(next.door === filters.door ? 0 : DOORS.indexOf(next.door) - DOORS.indexOf(filters.door));
+  }
+
+  /** Lists something else. Unless all of it is needed at once, the years that cannot be seen yet come a moment later. */
+  function relist(whole: boolean, change: () => void) {
+    flushSync(() => {
+      setComplete(whole);
+      change();
+    });
+    if (!whole) afterPaint(() => startTransition(() => setComplete(true)));
+  }
+
+  /** The new list comes from the side of its door. */
+  function arrive(side: number) {
+    if (list.current) arrival.current = comeIn(list.current, side);
+  }
+
+  function jumpTo(year: string) {
+    settle();
+    flushSync(() => setComplete(true));
+    document.getElementById(year)?.scrollIntoView();
+    document.getElementById(`${year}-heading`)?.focus({ preventScroll: true });
   }
 
   function startFrom(album: string | null) {
-    flushSync(() => {
+    settle();
+    relist(false, () => {
       setUnfolded(false);
       store.setEra(album);
     });
     list.current?.scrollIntoView();
+    arrive(0);
   }
 
   function goAbroad() {
-    flushSync(() => store.setFilters({ door: "abroad" }));
+    relist(false, () => store.setFilters({ door: "abroad" }));
     section.current?.scrollIntoView();
+    arrive(1);
   }
 
   const inTaiwan = filters.door === "tw" && !spanning;
   const query = filters.query.trim();
-  const nothing = view.matches === 0;
+  const nothing = view.matches === 0 && !(unfolded && earlier.length > 0);
 
   return (
     <section ref={section} className="picker" id="picker" aria-labelledby="picker-heading" data-spanning={spanning}>
@@ -95,27 +137,46 @@ export function Picker() {
           className="doors"
           label={picker.doorLabel}
           quietLabel
+          sliding
           options={doors}
           value={filters.door}
           onChange={(door) => filter({ door })}
         />
-        {inTaiwan && <StartLine era={era} onChoose={startFrom} />}
+        {/* A search does not wait for it to fold away. */}
+        <Fold key={String(spanning)} open={inTaiwan}>
+          <StartLine era={era} onChoose={startFrom} />
+        </Fold>
       </header>
 
       <Tools filters={filters} spanning={spanning} onFilter={filter} />
-      {rail.length > 1 && <YearRail years={rail} />}
+      {rail.length > 1 && (
+        <YearRail key={rail.map(({ id }) => id).join()} years={rail} complete={complete} onJump={jumpTo} />
+      )}
 
       <div ref={list} className="list">
-        {inTaiwan && (unfolded || view.earlier > 0) && (
-          <button type="button" className="fold earlier" aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)}>
-            {picker.earlier}
-            <Icon name="down" />
-          </button>
+        {earlier.length > 0 && (
+          <>
+            <button
+              type="button"
+              className="fold earlier"
+              aria-expanded={unfolded}
+              aria-controls="earlier"
+              onClick={() => setUnfolded(!unfolded)}
+            >
+              {picker.earlier}
+              <Icon name="down" />
+            </button>
+            <Fold key={era} id="earlier" open={unfolded}>
+              {earlier.map((group) => (
+                <Year key={group.year} id={`${filters.door}-${group.year}`} group={group} spanning={false} />
+              ))}
+            </Fold>
+          </>
         )}
         {sections.map(({ door, years }) => (
           <div key={door}>
             {spanning && <p className="door-label">{picker.doors[door]}</p>}
-            {years.map((group) => (
+            {(complete ? years : years.slice(0, FIRST_YEARS)).map((group) => (
               <Year key={group.year} id={`${door}-${group.year}`} group={group} spanning={spanning} />
             ))}
           </div>

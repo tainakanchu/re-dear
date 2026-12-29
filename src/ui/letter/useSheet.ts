@@ -3,16 +3,34 @@ import { useEffect, useRef, useState } from "react";
 const MARK = "letter";
 
 const isMarked = (): boolean => window.history.state?.[MARK] === true;
+const mark = (): void => window.history.pushState({ [MARK]: true }, "");
+
+interface SheetControl {
+  open: boolean;
+  /** The browser has shown the way back by itself, as after a swipe from the edge of the screen. */
+  swiped: boolean;
+  show: () => void;
+  hide: () => void;
+}
 
 /** A sheet that has its own step in the browser history, so that going back closes it. */
-export function useSheet(): { open: boolean; show: () => void; hide: () => void } {
+export function useSheet(): SheetControl {
   const [open, setOpen] = useState(isMarked);
-  /** Going back takes a moment; a second tap in it must not go back once more and leave the page. */
+  const [swiped, setSwiped] = useState(false);
+  const wanted = useRef(open);
+  /** Going back takes a moment. Until then the history is left alone, and a second step would leave the page. */
   const leaving = useRef(false);
 
   useEffect(() => {
-    const follow = () => {
-      leaving.current = false;
+    const follow = (event: PopStateEvent) => {
+      if (leaving.current) {
+        leaving.current = false;
+        // It has been opened again in the meantime.
+        if (wanted.current) mark();
+        return;
+      }
+      wanted.current = isMarked();
+      setSwiped(event.hasUAVisualTransition);
       setOpen(isMarked());
     };
     window.addEventListener("popstate", follow);
@@ -21,17 +39,19 @@ export function useSheet(): { open: boolean; show: () => void; hide: () => void 
 
   return {
     open,
+    swiped,
     show() {
-      window.history.pushState({ [MARK]: true }, "");
+      wanted.current = true;
+      setSwiped(false);
       setOpen(true);
+      if (!leaving.current && !isMarked()) mark();
     },
     hide() {
-      if (!isMarked()) {
-        setOpen(false);
-      } else if (!leaving.current) {
-        leaving.current = true;
-        window.history.back();
-      }
+      wanted.current = false;
+      setOpen(false);
+      if (leaving.current || !isMarked()) return;
+      leaving.current = true;
+      window.history.back();
     },
   };
 }

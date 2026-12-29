@@ -1,9 +1,11 @@
-import { memo, useId } from "react";
+import { memo, useId, type MouseEvent } from "react";
+import { flushSync } from "react-dom";
 import { SceneSvg } from "../../art/SceneSvg.tsx";
 import { formatDate } from "../../lib/format.ts";
 import type { TourSheet } from "../../lib/picker.ts";
 import { store } from "../../state/index.ts";
 import { text } from "../../text.ts";
+import { cascade } from "../motion.ts";
 import { say } from "../quiet.ts";
 import { motifPicture } from "../stampPicture.ts";
 import { useStore } from "../useStore.ts";
@@ -67,11 +69,12 @@ function Notes({ sheet: { tour, shows } }: { sheet: TourSheet }) {
 function SelectAll({ sheet: { tour, stops }, describedBy }: { sheet: TourSheet; describedBy: string }) {
   const all = useStore((state) => stops.every(({ id }) => state.shows.includes(id)));
 
-  function toggle() {
+  function toggle({ currentTarget }: MouseEvent) {
     const on = !all;
     const selected = store.getState().shows;
     const changing = stops.map(({ id }) => id).filter((id) => selected.includes(id) !== on);
-    store.setMany(changing, on);
+    flushSync(() => store.setMany(changing, on));
+    cascade(currentTarget.closest(".sheet")?.querySelectorAll(".stamp") ?? []);
     say((on ? text.quiet.tourStamped : text.quiet.tourRemoved)(tour.title), () => store.setMany(changing, !on));
   }
 

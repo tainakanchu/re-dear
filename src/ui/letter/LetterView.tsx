@@ -1,12 +1,14 @@
-import { useCallback, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import type { PlacedStamp } from "../../art/layout.ts";
 import { imageSize } from "../../art/letter.ts";
 import { formatDate } from "../../lib/format.ts";
 import { text } from "../../text.ts";
+import { stretchFrom } from "../motion.ts";
 import { showName, takeOff } from "../shows.ts";
 import { useValue } from "../value.ts";
-import { letter, type Options } from "./letter.ts";
+import { letter, sent, type Options } from "./letter.ts";
 import { Preview } from "./Preview.tsx";
+import type { Stage } from "./stage.ts";
 import { stampAt } from "./stampAt.ts";
 
 interface Picked {
@@ -18,13 +20,24 @@ interface Picked {
 /** The preview, where a tap on a stamp offers to take it off. */
 export function LetterView({ onEmptyCover }: { onEmptyCover: () => void }) {
   const { options, missing } = useValue(letter);
+  const stage = useRef<Stage>(null);
   const stamps = useRef<readonly PlacedStamp[]>([]);
   const [picked, setPicked] = useState<Picked | null>(null);
   const { width, height } = imageSize(options.size);
 
-  const remember = useCallback((drawn: readonly PlacedStamp[]) => {
-    stamps.current = drawn;
+  const remember = useCallback((placed: readonly PlacedStamp[]) => {
+    stamps.current = placed;
   }, []);
+
+  useEffect(() => sent.subscribe(() => stage.current?.post()), []);
+
+  // The canvas draws the picture on its way to the other size; its shadow is on the page.
+  const shadow = useRef<HTMLSpanElement>(null);
+  const last = useRef(height);
+  useLayoutEffect(() => {
+    if (shadow.current) stretchFrom(shadow.current, last.current / height);
+    last.current = height;
+  }, [height]);
 
   function pick(event: MouseEvent<HTMLElement>) {
     if (missing === "photo") {
@@ -44,7 +57,8 @@ export function LetterView({ onEmptyCover }: { onEmptyCover: () => void }) {
   return (
     <div className="letter-view">
       <div className="letter-paper" onClick={pick}>
-        <Preview options={options} label={text.image.previewAlt} onDrawn={remember} />
+        <span ref={shadow} className="letter-shadow" />
+        <Preview options={options} label={text.image.previewAlt} stage={stage} moves onPlaced={remember} />
       </div>
       {stamp && item && (
         <>

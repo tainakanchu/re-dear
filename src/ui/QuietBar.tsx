@@ -1,13 +1,22 @@
+import { useRef, useState } from "react";
 import { text } from "../text.ts";
 import { hush, notice } from "./quiet.ts";
+import { useStay } from "./useStay.ts";
 import { useValue } from "./value.ts";
 
+/** Always on the page, if only out of sight, because screen readers announce changes only in what is there. */
 export function QuietBar() {
   const current = useValue(notice);
-  const undo = current?.undo;
+  const bar = useRef<HTMLDivElement>(null);
+  const { here } = useStay(current !== null, bar);
+  const [last, setLast] = useState(current);
+  if (current && current !== last) setLast(current);
+  // While it slides away it can still be read, and a tap still counts.
+  const said = here ? last : null;
+  const undo = said?.undo;
   return (
-    <div className="quiet" data-empty={current === null}>
-      <p role="status">{current?.message}</p>
+    <div ref={bar} className="quiet" data-away={current === null}>
+      <p role="status">{said?.message}</p>
       {undo && (
         <button
           type="button"

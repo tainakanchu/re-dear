@@ -3,14 +3,14 @@ import type { Show, Tour } from "../../../shared/types.ts";
 import { formatDateLong } from "../../lib/format.ts";
 import { listedItem, toggleShow } from "../shows.ts";
 import { StampFace } from "../StampFace.tsx";
+import { useStore } from "../useStore.ts";
 import { Clauses } from "./Clauses.tsx";
 import { actsLine } from "./phrases.ts";
-import { useStamp } from "./useStamp.ts";
 
 /** A show that stands by itself, told by its name and by who else played. The whole row is the button. */
 export const Single = memo(function Single({ show, tour }: { show: Show; tour: Tour }) {
   const { id, title, city, date, venue, category } = show;
-  const { on, fresh } = useStamp(id);
+  const on = useStore((state) => state.shows.includes(id));
   const acts = actsLine(show.with ?? [], category);
   return (
     <button
@@ -18,7 +18,6 @@ export const Single = memo(function Single({ show, tour }: { show: Show; tour: T
       className="single"
       aria-pressed={on}
       title={formatDateLong(date)}
-      data-fresh={fresh}
       onClick={() => toggleShow(id)}
     >
       <span className="stamp">

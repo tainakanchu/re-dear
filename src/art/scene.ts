@@ -66,6 +66,12 @@ export interface Placement {
 
 export type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
+/**
+ * The language of all lettering: none. A canvas would take it from the element it is in, and some fonts set digits
+ * narrower in Chinese, but the picture must not depend on where its canvas is.
+ */
+export const LANGUAGE = "";
+
 // Shapes are shared constants, so parsing each path once is enough for the life of the page.
 const parsed = new WeakMap<PathShape, Path2D>();
 
@@ -106,6 +112,7 @@ export function drawShapes(ctx: Context2D, shapes: readonly Shape[]): void {
         break;
       }
       case "text":
+        ctx.lang = LANGUAGE;
         ctx.font = `${shape.weight} ${shape.size}px ${shape.family}`;
         ctx.textAlign = shape.align === "middle" ? "center" : (shape.align ?? "start");
         ctx.textBaseline = "alphabetic";
