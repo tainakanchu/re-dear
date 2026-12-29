@@ -774,7 +774,403 @@ const festCity: Motif = {
   ],
 };
 
-/** A mail slot: metal frame, flap and the dark gap below it. */
+/** A royal palm: a bare pale trunk, a little swollen, a slim shaft and a compact crown of drooping fronds. */
+const royalPalm = (x: number, y: number, h: number, shaft: Tone = G): Shape[] => {
+  const top = y - h;
+  const w = h * 0.03;
+  const r = h * 0.2;
+  const trunk = (from: number, to: number) => {
+    const edge = (side: number, up: number) => `${n(x + side * w)} ${n(y - h * up)}`;
+    return (
+      `M${edge(from, 0)}C${edge(from * 1.7, 0.3)} ${edge(from * 1.1, 0.6)} ${edge(from * 0.72, 0.82)}` +
+      `L${edge(to * 0.72, 0.82)}C${edge(to * 1.1, 0.6)} ${edge(to * 1.7, 0.3)} ${edge(to, 0)}Z`
+    );
+  };
+  const at = (dx: number, dy: number) => `${n(x + dx * r)} ${n(top + dy * r)}`;
+  const frond = (ex: number, ey: number, ux: number, uy: number, lx: number, ly: number) =>
+    `M${at(0, 0.1)}Q${at(ux, uy)} ${at(ex, ey)}Q${at(lx, ly)} ${at(0, 0.1)}Z`;
+  const half = (m: 1 | -1) =>
+    frond(1.02 * m, 0.74, 0.92 * m, -0.5, 0.5 * m, 0.02) +
+    frond(1.16 * m, 0.08, 0.66 * m, -0.86, 0.5 * m, -0.2) +
+    frond(0.8 * m, -0.66, 0.24 * m, -0.94, 0.38 * m, -0.34) +
+    frond(0.56 * m, 0.98, 0.72 * m, 0.02, 0.18 * m, 0.3);
+  return [
+    fill(M, trunk(-1, 1)),
+    fill(F, trunk(0.25, 1)),
+    fill(shaft, `M${n(x - w * 0.72)} ${n(y - h * 0.82)}L${n(x - w * 0.42)} ${n(top)}H${n(x + w * 0.42)}L${n(x + w * 0.72)} ${n(y - h * 0.82)}Z`),
+    // Mirrored paths run the other way round and would cut holes into each other.
+    fill(K, half(1)),
+    fill(K, half(-1)),
+    fill(K, frond(0.12, -1.04, -0.2, -0.6, 0.26, -0.44), disc(x, top, r * 0.15)),
+  ];
+};
+
+/** People from behind, cut off by the lower edge: x y is the middle of the head, `h` its height. */
+const onlooker = (x: number, y: number, h: number, hair: "short" | "long" | "bun" | "bob" = "short"): string => {
+  const at = (dx: number, dy: number) => `${n(x + dx * h)} ${n(y + dy * h)}`;
+  const shoulders =
+    `M${at(-1.12, 4)}L${at(-1.1, 1.5)}Q${at(-1.06, 1)} ${at(-0.7, 0.9)}L${at(-0.19, 0.7)}V${n(y)}H${n(x + 0.19 * h)}V${n(y + 0.7 * h)}` +
+    `L${at(0.7, 0.9)}Q${at(1.06, 1)} ${at(1.1, 1.5)}L${at(1.12, 4)}Z`;
+  const locks = { short: 0, bun: 0, bob: 0.62, long: 1.12 }[hair];
+  return (
+    shoulders +
+    oval(x, y, 0.42 * h, 0.5 * h) +
+    (locks ? `M${at(-0.46, -0.05)}Q${at(-0.48, -0.56)} ${at(0, -0.56)}Q${at(0.48, -0.56)} ${at(0.46, -0.05)}L${at(0.5, locks - 0.12)}Q${at(0, locks + 0.12)} ${at(-0.5, locks - 0.12)}Z` : "") +
+    (hair === "bun" ? disc(x, y - 0.62 * h, 0.22 * h) : "")
+  );
+};
+
+/** The raised arm of an onlooker with a phone, whose screen we see; to the right, or with -1 to the left. */
+const filming = (x: number, y: number, h: number, side: 1 | -1): Shape[] => {
+  const at = (dx: number, dy: number) => `${n(x + dx * h * side)} ${n(y + dy * h)}`;
+  const phone = (inset: number, r: number) =>
+    box(x + 0.98 * h * side - (0.33 - inset) * h, y - (1.62 - inset) * h, (0.66 - 2 * inset) * h, (1.12 - 2 * inset) * h, r * h);
+  return [
+    line(K, 0.34 * h, `M${at(0.88, 1.5)}L${at(1.24, 0.5)}L${at(1.06, -0.5)}`),
+    fill(K, phone(0, 0.1)),
+    fill(P, phone(0.08, 0.04)),
+  ];
+};
+
+/** A point at an angle and a distance around x y, sunk by the square of the way, as sparks do. */
+const spark = (x: number, y: number, angle: number, far: number, sink: number): [number, number] => [
+  x + Math.cos(angle) * far,
+  y + Math.sin(angle) * far + (sink * far * far) / 100,
+];
+
+/** The long sparks of a firework around x y: drops that widen on their way out. */
+const rays = (x: number, y: number, from: number, to: number, wide: number, count: number, sink: number): string =>
+  range(count, (i) => {
+    const angle = ((i + 0.5) * 2 * Math.PI) / count;
+    const [x0, y0] = spark(x, y, angle, from, sink);
+    const [x1, y1] = spark(x, y, angle, to, sink);
+    const long = Math.hypot(x1 - x0, y1 - y0) / wide;
+    const [acrossX, acrossY] = [(y0 - y1) / long, (x1 - x0) / long];
+    return `M${n(x0)} ${n(y0)}L${n(x1 + acrossX)} ${n(y1 + acrossY)}A${wide} ${wide} 0 0 0 ${n(x1 - acrossX)} ${n(y1 - acrossY)}Z`;
+  }).join("");
+
+/** A ring of sparks around x y, on the rays or, turned by half a step, between them. */
+const ring = (x: number, y: number, far: number, r: number, count: number, sink: number, shift = 0.5): string =>
+  range(count, (i) => disc(...spark(x, y, ((i + shift) * 2 * Math.PI) / count, far, sink), r)).join("");
+
+/** A fan of sparks from a barge. */
+const fan = (x: number, y: number, long: number): string =>
+  [-1, -0.5, 0, 0.5, 1].map((lean) => `M${x} ${y}L${n(x + lean * long * 0.62)} ${n(y - long * (1 - Math.abs(lean) * 0.24))}`).join("");
+
+/** Light on moving water, below x: bars of changing length. */
+const glitter = (x: number, y: number, ...lengths: number[]): string =>
+  lengths.map((w, i) => box(x - w / 2 + ((i * 5) % 3) - 1, y + i * 3.1, w, 1.7, 0.85)).join("");
+
+const festFireworks: Motif = {
+  ground: K,
+  year: P,
+  shapes: [
+    // The hills across the water, and the lights at their feet.
+    fill(G, "M-2 67V62C8 61 14 59.4 22 60.6C34 62.4 44 63 54 61C64 58.6 70 54.6 78 55.4C88 56.6 94 61 104 62.4V67Z"),
+    fill(K, box(-2, 64.6, 104, 3)),
+    fill(F, ...range(17, (i) => disc(3 + i * 6 + ((i * 5) % 3), 66, 0.5))),
+    fill(G, box(-2, 67, 104, 37)),
+    // Fired from barges on the water.
+    line(F, 0.7, "M40 62C38.8 55 40.8 46 40 37M80 62C80.8 57 79 52 79.6 46M7 62C7.6 59 6.6 57 7 54"),
+    line(S, 0.9, fan(40, 67, 7.4), fan(80, 67, 5.4), fan(7, 67, 5.4)),
+    fill(S, rays(40, 32.6, 5.6, 21.6, 1.15, 16, 0.5)),
+    fill(W, ring(40, 32.6, 25.2, 1.35, 16, 0.5), ring(40, 32.6, 17, 1, 16, 0.5, 0), disc(40, 32.6, 2.4)),
+    fill(D, rays(80, 42.6, 3, 9.8, 0.95, 12, 0.9)),
+    fill(P, ring(80, 42.6, 12.6, 0.95, 12, 0.9)),
+    fill(D, ring(7, 50.6, 8, 0.9, 12, 0.6), ring(7, 50.6, 4.4, 0.8, 7, 0.6)),
+    fill(W, disc(7, 50.6, 1.3)),
+    // A ferry passes by.
+    fill(K, "M59.6 71.4H74.4L72.4 74.8H61.4Z", box(62, 68.4, 9.4, 3.4), box(69, 66.2, 1.8, 3)),
+    fill(P, ...[63.2, 65.8, 68.4].map((x) => box(x, 69.4, 1.5, 1.2))),
+    fill(S, glitter(40, 70, 20, 12, 16, 9)),
+    fill(D, glitter(80, 70, 12, 7, 9), glitter(8, 70, 9, 6, 8)),
+    ...filming(63, 84.6, 8, -1),
+    line(D, 0.4, ...range(7, (i) => `M55.2 75.6l${n(Math.cos((i * 2 * Math.PI) / 7) * 1.5)} ${n(Math.sin((i * 2 * Math.PI) / 7) * 1.5)}`)),
+    fill(K, onlooker(4.6, 84, 8.4, "bob"), onlooker(24, 82, 8.8), onlooker(35, 84.8, 7.8, "long"), onlooker(63, 84.6, 8), onlooker(79.6, 82.6, 8.8, "bun"), onlooker(96.6, 84.4, 8.4)),
+  ],
+};
+
+/** A string of bulbs that hangs from x0 y0 to x1 y1; the first stretch of it is bare. */
+const lights = (x0: number, y0: number, x1: number, y1: number, sag: number, count: number): Shape[] => {
+  const at = (t: number): [number, number] => [x0 + (x1 - x0) * t, y0 + (y1 - y0) * t + sag * 4 * t * (1 - t)];
+  return [
+    line(K, 0.45, `M${n(x0)} ${n(y0)}Q${n((x0 + x1) / 2)} ${n((y0 + y1) / 2 + 2 * sag)} ${n(x1)} ${n(y1)}`),
+    fill(W, ...range(count, (i) => disc(...at((i + 1.8) / (count + 1.4)), 0.95))),
+  ];
+};
+
+const star = (x: number, y: number, r: number): string =>
+  poly(
+    ...range(10, (i) => {
+      const [angle, far] = [-Math.PI / 2 + (i * Math.PI) / 5, i % 2 ? r * 0.42 : r];
+      return [x + Math.cos(angle) * far, y + Math.sin(angle) * far];
+    }).flat(),
+  );
+
+/** Half the width of the tree at a height. */
+const cone = (y: number): number => ((y - 13) * 17.4) / 63;
+
+/** A garland around the tree at a height: loops between knots, and a ball under each of them. */
+const garland = (y: number, loops: number): Shape[] => {
+  const wide = (2 * cone(y)) / loops;
+  const knots = range(loops + 1, (i) => 50 - cone(y) + i * wide);
+  const balls = knots.slice(0, -1).map((x) => x + wide / 2);
+  const shade = 50 + (y - 13) * 0.11;
+  const heavy = 0.7 + y / 110;
+  return [
+    ...balls.map((x) => fill(x > shade ? S : D, disc(x, y + 6.8, 0.95))),
+    line(W, heavy * 0.85, `M${n(knots[0]!)} ${y}${`q${n(wide / 2)} 6.2 ${n(wide)} 0`.repeat(loops)}`),
+    fill(W, ...knots.map((x) => disc(x, y, heavy * 1.1))),
+  ];
+};
+
+const festChristmas: Motif = {
+  ground: G,
+  year: P,
+  shapes: [
+    fill(F, box(-2, 78, 104, 26)),
+    fill(S, oval(50, 82, 37, 6.4)),
+    ...royalPalm(10, 80, 54, K),
+    ...royalPalm(91, 80, 42, K),
+    // The lights go once around the trunks, too.
+    line(W, 0.8, ...range(7, (i) => `M8.6 ${n(74 - i * 4.6)}L11.5 ${n(71.6 - i * 4.6)}`), ...range(5, (i) => `M89.9 ${n(75 - i * 4.6)}L92.2 ${n(73 - i * 4.6)}`)),
+    ...lights(50, 15, 11.2, 40, 8, 10),
+    ...lights(50, 15, 11.6, 62, 9, 12),
+    ...lights(50, 15, 90.2, 48, 8, 11),
+    ...lights(50, 15, 89.8, 67, 9, 13),
+    fill(S, `M50 13L${n(50 - cone(76))} 76H${n(50 + cone(76))}Z`),
+    fill(D, `M50 13L${n(50 + cone(76))} 76H57.4Q56 44 50 13Z`),
+    ...garland(24, 1),
+    ...garland(33.6, 2),
+    ...garland(43.6, 3),
+    ...garland(53.8, 3),
+    ...garland(64.2, 4),
+    fill(W, star(50, 12.4, 6)),
+    // A hedge around its foot.
+    fill(G, "M29 77Q30 74.6 33 75.6Q36 74 39 75.4Q42 74 45 75.4Q48 74 51 75.4Q54 74 57 75.4Q60 74 63 75.4Q66 74 69 75.6Q71 75.6 71 77.6V82.4Q50 87.4 29 82.4Z"),
+    fill(W, ...range(9, (i) => disc(32 + i * 4.5, 79 + ((i * 2) % 3) * 1.5 + (i % 8 ? 0.6 : 0), 0.65))),
+    ...person(23, 94, 17, K, "stand"),
+    ...person(30, 94, 15.6, K, "stand", -1),
+    ...person(66, 95, 17, K, "wave"),
+    ...person(74.6, 94, 11, K, "stand"),
+    ...person(81.4, 95, 17.4, K, "stand"),
+  ],
+};
+
+/** The right end of a ridge that sweeps up and splits like a swallow's tail, from its middle at x y; -1 is the left end. */
+const swallowtail = (x: number, y: number, half: number, rise: number, thick: number, side: 1 | -1): string => {
+  const at = (dx: number, dy: number) => `${n(x + dx * side)} ${n(y + dy)}`;
+  return (
+    `M${at(-0.3, 0)}Q${at(half * 0.6, 0)} ${at(half - 1.6, -rise)}L${at(half - 2.4, -rise * 0.5)}L${at(half + 2, -rise + 3.4)}` +
+    `Q${at(half * 0.68, thick)} ${at(0, thick)}L${at(-0.3, thick)}Z`
+  );
+};
+
+/** Round lanterns of red cloth in a row, as they hang from the eaves of a temple. */
+const redLanterns = (xs: readonly number[], y: number, r: number): Shape[] => [
+  line(D, 0.7, ...xs.map((x) => `M${n(x)} ${n(y + r)}v${n(r * 0.8)}`)),
+  fill(D, ...xs.map((x) => oval(x, y, r, r * 0.92))),
+  line(S, 0.32, ...xs.map((x) => oval(x, y, r * 0.5, r * 0.88))),
+  fill(S, ...xs.map((x) => box(x - r * 0.42, y - r * 1.1, r * 0.84, r * 0.26) + box(x - r * 0.36, y + r * 0.84, r * 0.72, r * 0.24))),
+];
+
+/** The eaves of the temple rise to their corners. */
+const eaves = (x: number): number => 54.6 - ((x - 50) / 49) ** 2 * 2;
+
+const festTemple: Motif = {
+  ground: S,
+  year: K,
+  shapes: [
+    fill(D, box(-2, 78, 104, 26)),
+    // The hall is open in the middle, with stone walls and barred windows on both sides.
+    fill(K, box(4, 52, 92, 13), box(20, 52, 60, 27)),
+    fill(F, box(4, 65, 16.4, 14), box(79.6, 65, 16.4, 14)),
+    fill(K, box(8.4, 67.6, 7.6, 7.4), box(84, 67.6, 7.6, 7.4)),
+    line(F, 0.8, ...[10.3, 12.2, 14.1, 85.9, 87.8, 89.7].map((x) => `M${x} 67.4V75.2`)),
+    fill(P, box(39, 63.6, 22, 15.4)),
+    fill(D, box(39, 63.6, 3.4, 15.4), box(57.6, 63.6, 3.4, 15.4)),
+    fill(F, ...[21.6, 33.6, 63, 75].map((x) => box(x, 53, 3.4, 25))),
+    fill(G, ...[21.6, 33.6, 63, 75].map((x) => box(x + 2.2, 53, 1.2, 25) + box(x - 0.7, 76, 4.8, 2.6))),
+    ...redLanterns(range(10, (i) => 8.6 + i * 9.2), 59.4, 3),
+    // Rows of round tiles run down the slopes. The roof steps up in the middle, and every ridge sweeps up at its ends.
+    fill(D, "M6 42H94L99 52.6Q50 56.6 1 52.6Z"),
+    line(S, 0.8, ...range(25, (i) => `M${n(8 + i * 3.5)} 42V${n(eaves(8 + i * 3.5))}`)),
+    line(K, 1.5, "M-1.4 50.4Q-.4 52.8 1.6 52.8Q50 56.6 98.4 52.8Q100.4 52.8 101.4 50.4"),
+    line(K, 1.7, "M6 43L1.4 52.4M94 43L98.6 52.4M21.4 43L19 53.4Q18.8 54.6 17.4 54M78.6 43L81 53.4Q81.2 54.6 82.6 54"),
+    fill(K, swallowtail(76, 40.4, 22, 9, 3.6, 1)),
+    fill(K, swallowtail(24, 40.4, 22, 9, 3.6, -1)),
+    fill(D, "M25 32H75L78.4 44.4H21.6Z"),
+    line(S, 0.8, ...range(15, (i) => `M${n(25.5 + i * 3.5)} 32V44.4`)),
+    line(K, 1.4, "M20.4 44.8H79.6"),
+    line(K, 1.7, "M25 33L21.4 44.2Q21 45.4 19.4 44.6M75 33L78.6 44.2Q79 45.4 80.6 44.6"),
+    fill(K, swallowtail(50, 31, 26, 11, 5, 1)),
+    fill(K, swallowtail(50, 31, 26, 11, 5, -1)),
+    fill(S, ...[-12, -6, 0, 6, 12].map((dx) => disc(50 + dx, 33.6 - (dx * dx) / 90, 0.9))),
+    fill(K, disc(50, 28.8, 2), "M50 28.4C46.6 27 48.4 24.8 50 22.6C51.6 24.8 53.4 27 50 28.4Z"),
+    // The stage stands opposite, so that the gods can watch; we look over the shoulders of the band.
+    ...(["wave", "cheer", "stand", "cheer", "wave", "stand", "cheer", "stand", "wave", "cheer", "stand", "cheer"] as const).flatMap(
+      (pose, i) => person(2.4 + i * 8.7, 91.6 + ((i * 5) % 3) * 0.8, 13, G, pose, i % 3 ? 1 : -1),
+    ),
+    ...band(50, 107, 32, 28),
+  ],
+};
+
+/** Paper lanterns of one colour at one height, seen from below: a cap, ribs all around, and the opening for the light. */
+const paperLanterns = (xs: readonly number[], y: number, r: number, tone: Tone, shade: Tone): Shape[] => {
+  if (xs.length === 0) return [];
+  const ribs = [-0.6, -0.24, 0.14].map((dy) => [Math.sqrt(1 - dy * dy) * r, y + dy * r * 0.9] as const);
+  return [
+    fill(F, ...xs.map((x) => box(x - r * 0.26, y - r * 1.04, r * 0.52, r * 0.3))),
+    fill(tone, ...xs.map((x) => oval(x, y, r, r * 0.9))),
+    line(shade, r * 0.08, ...xs.flatMap((x) => ribs.map(([half, high]) => `M${n(x - half)} ${n(high)}q${n(half)} ${n(r * 0.36)} ${n(2 * half)} 0`))),
+    fill(shade, ...xs.map((x) => oval(x, y + r * 0.6, r * 0.38, r * 0.17))),
+  ];
+};
+
+/** Tone and shade of the lanterns over the street. */
+const LIGHTS = [[S, D], [W, M], [D, S], [M, F], [P, M]] as const;
+
+/** The rows they hang in, the nearest first; all rows meet far away at the height of our eyes. */
+const ROWS = range(21, (row) => {
+  const small = 1 / (1 + 0.26 * row);
+  const r = 7 * small;
+  const across = range(9, (i) => ({ x: 33 + (i - 4 + (row % 2) / 2) * 20.5 * small, light: (i * 2 + row * 3) % LIGHTS.length }));
+  // Up to the nearest house.
+  const seen = across.filter(({ x }) => x > -r && x + r < 69);
+  return { y: 67 - 61 * small, r, xs: LIGHTS.map((_, which) => seen.filter(({ light }) => light === which).map(({ x }) => x)) };
+});
+/** So many rows are near enough to see how a lantern is made; the others are spots of light. */
+const NEAR = 5;
+
+const festLantern: Motif = {
+  ground: K,
+  year: P,
+  shapes: [
+    fill(D, box(-2, 69, 104, 35)),
+    fill(S, poly(29, 69, 39, 69, 74, 104, 4, 104)),
+    ...LIGHTS.map(([tone], which) => fill(tone, ...ROWS.slice(NEAR).flatMap(({ y, r, xs }) => xs[which]!.map((x) => oval(x, y, r, r * 0.9))))),
+    ...ROWS.slice(0, NEAR).reverse().flatMap(({ y, r, xs }) => LIGHTS.flatMap(([tone, shade], which) => paperLanterns(xs[which]!, y, r, tone, shade))),
+    // Shop houses all the way down the street; the nearest has a rounded gable, brick piers and an arcade.
+    fill(G, "M-2 30L20 55V69.4L-2 80Z", "M20 57.6H25V69.4H20Z", "M71 42L52 58V60.4L45 62V69.4H52L71 75Z"),
+    fill(K, "M-2 62L20 64.4V69.4L-2 80Z", "M71 60L52 64.6V69.4L71 75Z"),
+    fill(S, "M1 65L6 65.4V75.4L1 77.6Z", "M9.4 65.6L13 65.9V72.4L9.4 74Z", "M15.4 66.2L18 66.4V70.2L15.4 71.4Z", "M60 64.8L66 63.6V72.4L60 71Z", "M54.4 65.8L57 65.2V70.4L54.4 69.8Z"),
+    fill(W, poly(3, 44, 6.4, 46.4, 6.4, 59, 3, 58.4), poly(61.4, 51.6, 63.8, 50, 63.8, 59, 61.4, 59.6)),
+    fill(S, poly(11, 50.4, 13.4, 52, 13.4, 61.4, 11, 61)),
+    fill(D, poly(16.4, 55, 17.8, 56, 17.8, 62.8, 16.4, 62.6), poly(55.6, 56.4, 57, 55.4, 57, 61.4, 55.6, 61.8), box(4, 48.4, 1.4, 1.6), box(4, 51.4, 1.4, 1.6), box(4, 54.4, 1.4, 1.6)),
+    fill(G, "M70 36V32H72.4V29H74.6V32H78Q79 23.4 87 23.4Q95 23.4 96 32H99.4V29H101.6V32H104V84H70Z"),
+    fill(K, disc(87, 29.6, 2.4)),
+    fill(F, box(70, 34.4, 34, 1.4), box(70, 57, 34, 1.4)),
+    fill(S, ...[74, 83.6, 93.2].map((x) => `M${x} 53V43A3.8 3.8 0 0 1 ${n(x + 7.6)} 43V53Z`)),
+    line(G, 0.7, ...[74, 83.6, 93.2].map((x) => `M${n(x + 3.8)} 39V53M${x} 45.4H${n(x + 7.6)}`)),
+    fill(K, "M75 84V67A6 6 0 0 1 81 61H93A6 6 0 0 1 99 67V84Z"),
+    fill(S, box(77.6, 69.6, 19, 14.4)),
+    fill(D, box(75, 66, 24, 4), box(79, 78, 16.4, 6)),
+    fill(W, box(65.6, 37, 4.4, 17, 0.6)),
+    fill(D, box(66.7, 39, 2.2, 3), box(66.7, 43.4, 2.2, 3), box(66.7, 47.8, 2.2, 3)),
+    ...person(20, 94, 18, K, "walk"),
+    ...person(44, 90, 15, K, "stand"),
+    ...person(51, 90, 14, K, "stand"),
+    // Children carry small ones on a stick.
+    ...person(62, 95, 11, K, "stand"),
+    line(K, 0.6, "M63.8 88.4L68.6 84.4V87"),
+    ...paperLanterns([68.6], 89.4, 2.7, W, M),
+  ],
+};
+
+/**
+ * One roof of a palace hall around x = 50, from half the width of its ridge out to its eaves: steep at first, then flat.
+ * Small figures sit in a row at the end of its hips.
+ */
+const palaceRoof = (ridge: number, eaves: number, top: number, drop: number): Shape[] => {
+  const height = (out: number) => top + drop * (1 - (1 - Math.max(0, out - ridge) / (eaves - ridge)) ** 1.8);
+  const hip = range(9, (i) => ridge + ((eaves - ridge) * i) / 8).map((out) => [out, height(out)] as const);
+  const side = (way: 1 | -1) => [...hip, [eaves + 1.6, top + drop - 1.4] as const].map(([out, y]) => `${n(50 + out * way)} ${n(y)}`);
+  const low = top + drop + 1.6;
+  const rows = Math.floor(eaves / 3.4);
+  return [
+    fill(D, `M${side(-1).reverse().join("L")}L${side(1).join("L")}Q${50 + eaves} ${n(low)} ${50 + eaves - 4} ${n(low)}Q50 ${n(low + 2.4)} ${50 - eaves + 4} ${n(low)}Q${50 - eaves} ${n(low)} ${side(-1).at(-1)}Z`),
+    line(S, 0.8, ...range(2 * rows + 1, (i) => (i - rows) * 3.4).map((out) => `M${n(50 + out)} ${n(height(Math.abs(out)))}V${n(low + 1.2 - (out / eaves) ** 2 * 1.6)}`)),
+    line(S, 1.7, `M${side(1).join("L")}M${side(-1).join("L")}`),
+    fill(S, ...[2, 4.4, 6.8, 9.2].flatMap((before) => [1, -1].map((way) => disc(50 + (eaves - before) * way, height(eaves - before) - 1.5, 0.85)))),
+  ];
+};
+
+/** The curled ornament on the end of a ridge at x y; -1 for the left end. */
+const finial = (x: number, y: number, side: 1 | -1): string => {
+  const at = (dx: number, dy: number) => `${n(x + dx * side)} ${n(y + dy)}`;
+  return `M${at(-2.6, 0.9)}L${at(-2.2, -2.6)}C${at(-2.6, -6.4)} ${at(1.6, -7.4)} ${at(2, -4.6)}C${at(0.8, -5.4)} ${at(-0.2, -4.4)} ${at(0.6, -3.2)}C${at(2.2, -3.4)} ${at(3.4, -2.4)} ${at(3, -0.6)}L${at(1.6, 0.9)}Z`;
+};
+
+const festPalace: Motif = {
+  ground: M,
+  year: K,
+  shapes: [
+    // The mountains around the lake, the small island in it, and a boat.
+    fill(F, "M-2 37V24C6 21 12 22.4 18 19.6C26 15.6 30 18 36 21.6C44 26 50 24.4 58 21.4C66 18.6 74 22 82 24.6C90 27 96 24 104 25.4V37Z"),
+    fill(G, "M-2 38.4V31.6C8 28.4 14 30 22 31.8C32 34 40 31 50 31.6C60 32.4 68 34.6 78 32C88 29.4 96 30.6 104 32.4V38.4Z"),
+    fill(P, box(-2, 38, 104, 66)),
+    line(M, 1, "M2 42.4H11M20 47H30M84 47.4H95M8 51H21M78 52.6H88"),
+    fill(G, "M12.6 43.4C13.6 40.4 15.6 41 16.6 39.2C18 37.4 19.6 39.2 21 38.8C22.6 38.8 23 41.4 25.2 43.4Z"),
+    fill(K, "M74.6 42H83.4L82 44.2H75.8Z", box(76.6, 40.2, 4.6, 2.2)),
+    line(M, 0.9, "M67 44H73.6"),
+    // Woods on the slope below the temple.
+    fill(G, "M-2 104V57C1 53.6 4 55 6 57.4C8 54.8 12 55.4 13 58.4C16 57 19 59 19 62V104Z", "M102 104V55.6C98 53 95 54.6 93.6 57.4C91 54.8 88 55.8 87 58.6C84 57.4 81 59 81 62V104Z"),
+    // Two roofs, one above the other, with brackets under the eaves.
+    fill(K, box(13, 60, 74, 12), box(8, 77.4, 84, 6)),
+    fill(S, ...range(17, (i) => box(17.4 + i * 4, 65.4, 2, 1.7))),
+    ...palaceRoof(33, 45, 69.4, 7),
+    ...palaceRoof(12.4, 40, 41, 20),
+    line(S, 2, "M37.4 41H62.6"),
+    fill(D, finial(38, 41, -1), finial(62, 41, 1)),
+    // The terrace behind it, from where one looks out over the lake.
+    fill(F, box(-2, 82, 104, 22)),
+    fill(W, box(-2, 84.4, 104, 2), ...range(9, (i) => box(2.6 + i * 11.8, 82, 2.4, 22) + disc(3.8 + i * 11.8, 81.6, 1.6))),
+    ...filming(70, 87.4, 7.4, -1),
+    fill(K, onlooker(9.4, 87, 7.4, "long"), onlooker(21, 85.8, 7.8), onlooker(45, 87.6, 7.2, "bun"), onlooker(70, 87.4, 7.4), onlooker(91, 86.2, 7.8, "bob")),
+  ],
+};
+
+/** Lit windows of a tower, some of them dark. */
+const windows = (x: number, y: number, columns: number, rows: number): string =>
+  range(columns * rows, (i) => ((i * 7) % 5 > 1 ? box(x + (i % columns) * 2.6, y + Math.floor(i / columns) * 3.2, 1.3, 1.7) : "")).join("");
+
+/** Globes of light on threads from the roof of the pavilion: x, y and size. */
+const GLOBES = [
+  [5, 41, 2.2], [8.6, 51, 1.8], [12, 35.4, 1.9], [14.6, 45.6, 2.5], [19, 39.4, 2.1], [21.4, 52.6, 1.8], [24.6, 34.6, 1.8], [28.6, 43, 2.3], [32.4, 36.6, 2.2], [34.6, 49, 1.9],
+  [38, 34.8, 1.9], [41, 42.6, 2.4], [46.4, 37, 2.1], [50.6, 42.2, 1.9], [55, 35.6, 2.3], [60, 41.6, 2.1], [63.4, 34.8, 1.8], [66.6, 47, 2.4], [71, 38.8, 2.1], [74, 51, 1.8],
+] as const;
+/** The surface of the canal. */
+const WATER = 62;
+
+/** Stalks of light in the water, each with a petal: x, height above and foot. */
+const STALKS = [[80, 52, 70], [82.6, 58, 76], [85, 49.6, 68], [87.6, 55, 78], [90, 60, 72], [92.4, 51, 69], [95, 56.6, 77], [97.6, 53, 71]] as const;
+
+const festLights: Motif = {
+  ground: G,
+  year: P,
+  shapes: [
+    fill(K, box(2, 13, 12, 40), box(16, 19, 9, 34), box(48, 21, 9.6, 32), box(80, 23, 14, 30)),
+    fill(S, windows(3.9, 16, 4, 11), windows(17.7, 22, 3, 9), windows(49.9, 24, 3, 9), windows(82.4, 26, 4, 8)),
+    // Trees on the far bank, lit from below.
+    fill(D, "M-2 60V46C1 42.4 6 43 8.4 46C11 42.6 17 43 19 47.4C22 44 28 44.6 30 48C33 43.6 39 43.4 42 47C45 43 51 43.4 53 47.6C56 44.4 62 44.6 64 48C67 43.6 73 43.6 76 47.4C79 43.4 85 43.6 87.4 47C91 43 97 43.4 99 46.6L102 45V60Z"),
+    fill(K, box(-2, WATER - 4, 104, 46)),
+    // A pavilion on piles over the water.
+    fill(K, "M0 28.4H78L76 31.4H2Z", box(10, 30, 2, 40), box(37, 30, 2, 40), box(65, 30, 2, 40)),
+    line(M, 0.3, ...GLOBES.map(([x, y]) => `M${x} 31V${y}`)),
+    ...person(48, 57, 11.4, K, "walk"),
+    ...person(54.6, 57, 11, K, "stand"),
+    ...person(59, 57, 7.4, K, "stand"),
+    ...person(30.6, 57, 11.2, K, "wave"),
+    fill(F, box(-2, 57, 82, 1.6)),
+    fill(W, ...GLOBES.map(([x, y, r]) => disc(x, y, r))),
+    // The water doubles every light.
+    ...[M, S, D].map((tone, which) => fill(tone, ...GLOBES.filter((_, i) => i % 3 === which).flatMap(([x, y, r]) => [r, r * 1.5, r * 0.7].map((half, i) => box(x - half, 2 * WATER - y - 8 + i * 2.6, 2 * half, 1.5, 0.75))))),
+    line(M, 0.6, ...STALKS.map(([x, top, foot]) => `M${x} ${top}V${foot}`)),
+    fill(S, ...STALKS.map(([x, top]) => oval(x + 0.8, top, 2.3, 0.85, -8))),
+    fill(D, ...STALKS.map(([x, top, foot]) => box(x - 0.9, foot + 2.4, 2.4, 1.3, 0.65) + box(x - 0.2, foot + (foot - top) * 0.6, 1.9, 1.3, 0.65))),
+  ],
+};
+
 const slot = (x: number, y: number): Shape[] => [
   fill(W, box(x, y, 12, 6.6, 0.7)),
   fill(F, box(x + 1.1, y + 1.1, 9.8, 2.4)),
@@ -824,37 +1220,6 @@ const postbox: Motif = {
     ]),
     ...letterbox(40, -11, -23, G, K),
   ],
-};
-
-/** A royal palm: a bare pale trunk, a little swollen, a slim shaft and a compact crown of drooping fronds. */
-const royalPalm = (x: number, y: number, h: number): Shape[] => {
-  const top = y - h;
-  const w = h * 0.03;
-  const r = h * 0.2;
-  const trunk = (from: number, to: number) => {
-    const edge = (side: number, up: number) => `${n(x + side * w)} ${n(y - h * up)}`;
-    return (
-      `M${edge(from, 0)}C${edge(from * 1.7, 0.3)} ${edge(from * 1.1, 0.6)} ${edge(from * 0.72, 0.82)}` +
-      `L${edge(to * 0.72, 0.82)}C${edge(to * 1.1, 0.6)} ${edge(to * 1.7, 0.3)} ${edge(to, 0)}Z`
-    );
-  };
-  const at = (dx: number, dy: number) => `${n(x + dx * r)} ${n(top + dy * r)}`;
-  const frond = (ex: number, ey: number, ux: number, uy: number, lx: number, ly: number) =>
-    `M${at(0, 0.1)}Q${at(ux, uy)} ${at(ex, ey)}Q${at(lx, ly)} ${at(0, 0.1)}Z`;
-  const half = (m: 1 | -1) =>
-    frond(1.02 * m, 0.74, 0.92 * m, -0.5, 0.5 * m, 0.02) +
-    frond(1.16 * m, 0.08, 0.66 * m, -0.86, 0.5 * m, -0.2) +
-    frond(0.8 * m, -0.66, 0.24 * m, -0.94, 0.38 * m, -0.34) +
-    frond(0.56 * m, 0.98, 0.72 * m, 0.02, 0.18 * m, 0.3);
-  return [
-    fill(M, trunk(-1, 1)),
-    fill(F, trunk(0.25, 1)),
-    fill(G, `M${n(x - w * 0.72)} ${n(y - h * 0.82)}L${n(x - w * 0.42)} ${n(top)}H${n(x + w * 0.42)}L${n(x + w * 0.72)} ${n(y - h * 0.82)}Z`),
-    // Mirrored paths run the other way round and would cut holes into each other.
-    fill(K, half(1)),
-    fill(K, half(-1)),
-    fill(K, frond(0.12, -1.04, -0.2, -0.6, 0.26, -0.44), disc(x, top, r * 0.15)),
-  ];
 };
 
 /** Somebody riding to the right with a bag on their back and a basket in front; the wheels stand on y. */
@@ -1432,6 +1797,12 @@ export const motifs = {
   "fest-sea": festSea,
   "fest-forest": festForest,
   "fest-city": festCity,
+  "fest-fireworks": festFireworks,
+  "fest-christmas": festChristmas,
+  "fest-temple": festTemple,
+  "fest-lantern": festLantern,
+  "fest-palace": festPalace,
+  "fest-lights": festLights,
   postbox,
   campus,
   street,

@@ -1,4 +1,5 @@
 /** The nights as a list on the letter: as roomy as possible, and never one left out. */
+import { twoLines } from "../lib/phrases.ts";
 import { fonts } from "./fonts.ts";
 import type { Rect } from "./layout.ts";
 import { monthDay, stampName, withoutYear, type StampItem } from "./stamp.ts";
@@ -29,6 +30,13 @@ const GAP = 0.45;
 
 const baselines = (area: Rect, rows: number, leading: number): number[] =>
   Array.from({ length: rows }, (_, i) => area.y + (i + 1) * leading);
+
+/** A name that is too long loses its second half: 日月潭文武傳奇…, not a piece of a word as in 日月潭文武傳奇慶…. */
+function abridge(name: string, width: number, widthOf: (text: string) => number): string {
+  if (widthOf(name) <= width) return name;
+  const half = `${twoLines(name, widthOf)[0]}…`;
+  return widthOf(half) <= width ? half : shorten(name, width, widthOf);
+}
 
 /**
  * One night per row in one or two columns: year (once), date, city, name.
@@ -73,7 +81,7 @@ function table(items: readonly StampItem[], area: Rect, columns: number, size: n
       { ...written, text: city, x: x + yearWidth + dateWidth },
       {
         ...written,
-        text: shorten(name, nameWidth / SQUEEZE, hand),
+        text: abridge(name, nameWidth / SQUEEZE, hand),
         x: x + yearWidth + dateWidth + cityWidth,
         maxWidth: nameWidth,
       },

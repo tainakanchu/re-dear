@@ -23,6 +23,14 @@ describe("motifs", () => {
     }
   });
 
+  it("stay light, because a page or a letter can hold many of them", () => {
+    for (const [id, { shapes }] of all) {
+      const drawn = paths(shapes);
+      expect(drawn.length, id).toBeLessThan(150);
+      expect(drawn.reduce((sum, { d }) => sum + d.length, 0), id).toBeLessThan(20_000);
+    }
+  });
+
   it("contain no lettering", () => {
     const kinds = (shapes: readonly Shape[]): string[] =>
       shapes.flatMap((shape) => [shape.kind, ...("shapes" in shape ? kinds(shape.shapes) : [])]);

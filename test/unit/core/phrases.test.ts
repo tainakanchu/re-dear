@@ -7,6 +7,7 @@ describe("clauses", () => {
   it("end after punctuation and at spaces next to Chinese", () => {
     expect(cut("晴天，雨天都唱")).toEqual(["晴天，", "雨天都唱"]);
     expect(cut("《海邊》音樂會")).toEqual(["《海邊》", "音樂會"]);
+    expect(cut("來玩！音浪節")).toEqual(["來玩！", "音浪節"]);
     expect(cut("Night One 海邊 音樂會")).toEqual(["Night One", "海邊", "音樂會"]);
   });
 
@@ -46,6 +47,27 @@ describe("two lines", () => {
     ]) {
       expect(divided(name.replace("／", ""))).toBe(name.replace(" ／", "／"));
     }
+  });
+
+  it("keep the occasion with what it is called", () => {
+    for (const name of [
+      "誠品信義店／聖誕音樂會",
+      "光映淡水／跨年演唱會",
+      "桃園竹圍漁港／音樂派對",
+      "日月潭文武傳奇／慶典嘉年華",
+      "卓蘭峨崙廟／廟會",
+      "眼底星空光點／音樂會",
+      "海安街道／美術館開幕",
+    ]) {
+      expect(divided(name.replace("／", ""))).toBe(name);
+    }
+  });
+
+  it("end after a word in Latin letters, but not after a single one", () => {
+    expect(divided("八德3C哈樂DAY")).toBe("八德3C／哈樂DAY");
+    expect(divided("混東區潮FUN夏日趴")).toBe("混東區潮FUN／夏日趴");
+    expect(divided("藝起來Dome一夏")).toBe("藝起來／Dome一夏");
+    expect(divided("夏日K歌之夜")).toBe("夏日／K歌之夜");
   });
 
   it("never tear a word that the browser knows", () => {

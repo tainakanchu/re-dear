@@ -83,6 +83,16 @@ describe("layoutNights", () => {
     for (const count of [12, 24, 30]) for (const text of written(count)) expect(text).not.toContain("…");
   });
 
+  it("ends a name that is too long for its column at a pause, not inside a word", () => {
+    const items = nights(29).filter(({ city }) => city.length === 2);
+    const written = (name: string) =>
+      layoutNights([...items, { id: "long", date: "2026-05-02", city: "南投", name }], story, measure).lines.map(({ text }) => text);
+    expect(written("海邊小鎮傳奇慶典嘉年華")).toContain("海邊小鎮傳奇…");
+    expect(written("海邊小鎮音樂節")).toContain("海邊小鎮音樂節");
+    // Without a pause that is early enough it is cut where the room ends.
+    expect(written("一二三四五六七八九十甲乙丙丁戊己庚辛壬癸").some((text) => /^一二三四五.*…$/.test(text))).toBe(true);
+  });
+
   it("is empty without nights", () => {
     expect(layoutNights([], story, measure)).toEqual({ lines: [], rules: [], height: 0 });
   });

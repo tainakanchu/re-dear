@@ -12,10 +12,10 @@ export function clauses(line: string): (string | undefined)[] {
     out.push(line.slice(start, end), space);
     start = end + (space?.length ?? 0);
   };
-  for (const { 0: mark, index } of line.matchAll(/[，、：》（ ]/g)) {
+  for (const { 0: mark, index } of line.matchAll(/[，、：！？》（ ]/g)) {
     if (mark === " ") {
       // Right after punctuation the clause has ended already, and the space begins the next one.
-      if (/[，、：》]$/.test(line.slice(0, index))) continue;
+      if (/[，、：！？》]$/.test(line.slice(0, index))) continue;
       const before = line.slice(0, index);
       const after = line.slice(index + 1);
       const chinese = /\p{Script=Han}$/u.test(before) || (/^\p{Script=Han}/u.test(after) && !/\d$/.test(before));
@@ -43,8 +43,12 @@ export function pieces(text: string): string[] {
   return out;
 }
 
-/** What an evening with music is called. A line likes to begin with such a word and never ends inside it. */
-const GATHERING = /(?:簡單)?生活節|音樂(?:節|祭|季|會|大賞)|演唱會|唱談祭/gu;
+/** What an evening is called, with its occasion. A line likes to begin with such a word and never ends inside it. */
+const GATHERING =
+  /(?:簡單|聖誕|耶誕)?生活節|(?:聖誕|耶誕|跨年)?(?:音樂(?:節|祭|季|會|大賞|晚會|派對)|演唱會|晚會|派對)|慶典(?:嘉年華)?|嘉年華|唱談祭|廟會/gu;
+
+/** Latin letters right before a Chinese character: a line can end after a word, 八德3C哈樂DAY, but not after one letter, T恤. */
+const LATIN = /[\p{Script=Latin}\p{N}]*\p{Script=Latin}(?=\p{Script=Han})/gu;
 
 /** Single characters that belong to the word before them. */
 const TRAILING = /^[節祭季會展賞屆們者的の吧嗎呢了著過裡]$/u;
@@ -77,6 +81,10 @@ function breaks(text: string): Map<number, number> {
     if (present !== undefined && present > cost) costs.set(index, cost);
   };
   for (const index of wordEnds(text)) improve(index, LOSS.word);
+  for (const { index, 0: word } of text.matchAll(LATIN)) {
+    if (word.length > 1) improve(index + word.length, LOSS.word);
+    else costs.delete(index + 1);
+  }
   for (const { index } of text.matchAll(/[的の]/g)) improve(index + 1, LOSS.phrase);
   for (const { index } of text.matchAll(/[跟與]/gu)) improve(index, LOSS.phrase);
   for (const { index, 0: word } of text.matchAll(GATHERING)) {
