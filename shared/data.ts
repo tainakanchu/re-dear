@@ -28,6 +28,7 @@ const showSchema: z.ZodMiniType<Show> = z.strictObject({
 const tourSchema: z.ZodMiniType<Tour> = z.strictObject({
   id: word,
   title: word,
+  short: z.optional(word),
   subtitle: z.optional(word),
   album: z.nullable(word),
   motif: word,

@@ -9,14 +9,14 @@ import { ensureFonts, fonts, type Font } from "./fonts.ts";
 import { imageSize, loadLetterFonts, renderLetter, type LetterOptions } from "./letter.ts";
 import { motifs } from "./motifs.ts";
 import { SceneSvg } from "./SceneSvg.tsx";
-import { stampScene, stampTilt, type StampItem } from "./stamp.ts";
+import { PICTURE, stampScene, stampTilt, type StampItem } from "./stamp.ts";
 
 const query = new URLSearchParams(location.search);
 const list = (key: string, fallback: string) => (query.get(key) ?? fallback).split(",");
 const wanted = query.get("ids")?.split(",") ?? Object.keys(motifs);
 const sizes = list("sizes", "240,90,40").map(Number);
 
-/** Made-up nights to look at: [motif, first day, cities, name]; festivals and one-off events carry a name. */
+/** Made-up nights to look at: [motif, first day, cities, name of a festival]. */
 const TOURS: [string, string, string, string][] = [
   ["mic", "2016-09-03", "台北 台北 台中 高雄 台北 台南", ""],
   ["guitar", "2016-11-13", "台北", ""],
@@ -54,27 +54,27 @@ const TOURS: [string, string, string, string][] = [
 
 /** What visitors might add: every drawing of their own, dates as good as memory, titles in two languages. */
 const OWN: StampItem[] = [
-  { id: "own-campus", date: "2019-05", city: "大阪", place: "学園祭ライブ", motif: "campus" },
-  { id: "own-mic", date: "2024", city: "渋谷", place: "桜の夜のライブ", motif: "mic" },
-  { id: "own-street", date: "2018", city: "台北", place: "街頭的傍晚", motif: "street" },
-  { id: "own-shop", date: "2017-11-04", city: "台南", place: "小店裡的不插電之夜", motif: "shop" },
-  { id: "own-boba", date: "2022-08", city: "", place: "夜市旁的小舞台", motif: "boba" },
-  { id: "own-postbox", date: "2026-10-03", city: "台中", place: "大學迎新演唱會", motif: "postbox" },
+  { id: "own-campus", date: "2019-05", city: "大阪", name: "学園祭ライブ", motif: "campus" },
+  { id: "own-mic", date: "2024", city: "渋谷", name: "桜の夜のライブ", motif: "mic" },
+  { id: "own-street", date: "2018", city: "台北", name: "街頭的傍晚", motif: "street" },
+  { id: "own-shop", date: "2017-11-04", city: "台南", name: "小店裡的不插電之夜", motif: "shop" },
+  { id: "own-boba", date: "2022-08", city: "", name: "夜市旁的小舞台", motif: "boba" },
+  { id: "own-postbox", date: "2026-10-03", city: "台中", name: "大學迎新演唱會", motif: "postbox" },
 ];
 
-const tourItems = TOURS.flatMap(([motif, start, stops, name]) =>
-  stops.split(" ").map((city, i): StampItem => {
+const tourItems = TOURS.flatMap(([motif, start, stops, festival]) => {
+  const tour = [...tourById.values()].find((other) => other.motif === motif && other.kind !== "festival");
+  return stops.split(" ").map((city, i): StampItem => {
     const date = new Date(Date.parse(start) + i * 3 * 86_400_000).toISOString().slice(0, 10);
-    const kind = motif.startsWith("fest") ? "festival" : motif === "crossing" ? "milestone" : "oneman";
     return {
       id: `${date}-${motif}-${i}`,
       date,
       city,
-      place: name || "LIVE WAREHOUSE",
-      tour: { title: name || "In Mind", kind, motif },
+      name: tour?.title ?? festival,
+      tour: tour ?? { title: "音樂祭", kind: "festival", motif },
     };
-  }),
-);
+  });
+});
 const byDate = (a: StampItem, b: StampItem) => a.date.localeCompare(b.date);
 const allItems = [...tourItems, ...OWN].sort(byDate);
 
@@ -90,11 +90,13 @@ function sampleItems(count: number): StampItem[] {
   return Array.from({ length: count }, (_, i) => pool[Math.floor(((i + 0.5) * pool.length) / count)]!).sort(byDate);
 }
 
-/** `items=real` takes the latest shows of the real list, `items=own` those that visitors might add. */
+/** `items` is "real" for the latest shows of the list, "tw" for all in Taiwan, "own" for typed ones, or some dates. */
 function chosenItems(count: number): StampItem[] {
   const from = query.get("items");
+  if (from === null) return sampleItems(count);
+  if (from === "own") return OWN.slice(0, count).sort(byDate);
   if (from === "real") return realItems.slice(-count);
-  return from === "own" ? OWN.slice(0, count).sort(byDate) : sampleItems(count);
+  return realItems.filter(({ date, region }) => (from === "tw" ? region === "TW" : from.includes(date)));
 }
 
 const Motifs = () =>
@@ -107,11 +109,11 @@ const Motifs = () =>
             <SceneSvg
               key={size}
               width={size}
-              height={(size * 76) / 74}
+              height={(size * PICTURE.h) / PICTURE.w}
               scene={{
-                width: 74,
-                height: 76,
-                shapes: [{ kind: "window", x: 0, y: 0, w: 74, h: 76, side: 100, shapes: [fill(motif.ground, box(-2, -2, 104, 104)), ...motif.shapes] }],
+                width: PICTURE.w,
+                height: PICTURE.h,
+                shapes: [{ kind: "window", ...PICTURE, x: 0, y: 0, side: 100, shapes: [fill(motif.ground, box(-2, -2, 104, 104)), ...motif.shapes] }],
               }}
             />
           ))}
@@ -140,29 +142,30 @@ const Stamps = () =>
     );
   });
 
-/** Names that are hard to fit. */
+/** Names that are hard to fit, on stamps as wide as in letters of a few, some and many, at their size on the image. */
 const Names = () =>
   [
+    ["Nice to Meet You Again", "高雄"],
+    ["When nowhere meet Sweet John!", "台北"],
+    ["微酸甜攪和的浪漫運行", "台北"],
     ["貢寮國際海洋音樂祭 2023", "新北"],
-    ["臺南市政府耶誕跨年演唱會", "台南"],
+    ["金曲國際音樂節 金曲星聲代", "台北"],
     ["國立臺灣師範大學校慶演唱會與朋友們的夜晚聚", "台北"],
-    ["Golden Melody Showcase", "台北"],
+    ["桜の季節のアコースティックライブ", "渋谷"],
     ["Supercalifragilisticexpi", ""],
     ["祭", ""],
-    ["大港開唱 2024", "高雄"],
-    ["Simple Life 簡單生活節 2018", "上海"],
-    ["学園祭ライブ", "大阪"],
-    ["桜の季節のアコースティックライブ", "渋谷"],
-  ].flatMap(([place, city], i) =>
-    [0, 11.3, 20].map((minText) => (
-      <SceneSvg
-        key={`${i}-${minText}`}
-        width={150}
-        height={200}
-        scene={stampScene({ id: `name-${i}`, date: "2023-11-25", city: city!, place: place! }, "on", minText)}
-      />
-    )),
-  );
+  ].map(([name, city], i) => (
+    <div key={name} style={{ display: "flex", gap: 10, alignItems: "flex-end" }}>
+      {[360, 238, 209, 179, 151, 130].map((width) => (
+        <SceneSvg
+          key={width}
+          width={width}
+          height={(width * 4) / 3}
+          scene={stampScene({ id: `name-${i}`, date: "2023-11-25", city: city!, name: name! }, "on", width)}
+        />
+      ))}
+    </div>
+  ));
 
 /** Stand-ins for a visitor's photo: a dark concert, a bright portrait, a busy street. */
 async function samplePhoto(kind: string): Promise<ImageBitmap> {
@@ -258,7 +261,7 @@ const Letters = () =>
 const VIEWS: Record<string, () => React.ReactNode> = { motifs: Motifs, stamps: Stamps, names: Names, letters: Letters };
 const View = VIEWS[query.get("view") ?? "motifs"] ?? Motifs;
 
-const written = allItems.map(({ city, place }) => city + place).join("") + "0123456789.";
+const written = allItems.map(({ city, name }) => city + name).join("") + "0123456789.月…";
 await ensureFonts(new Map<Font, string>([[fonts.bold, written], [fonts.serif, written]]));
 
 createRoot(document.getElementById("root")!).render(

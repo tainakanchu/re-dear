@@ -1,15 +1,16 @@
 /** One stamp for one show, 90 x 120 units. */
 import type { Tour } from "../../shared/types.ts";
 import { formatDate } from "../lib/format.ts";
+import { twoLines } from "../lib/phrases.ts";
 import { box, fill } from "./draw.ts";
 import { fonts, serifWidth, type Font } from "./fonts.ts";
 import { motifById, motifs, type Motif } from "./motifs.ts";
 import { palette, SHADOW } from "./palette.ts";
 import type { PathShape, Scene, Shape, TextShape } from "./scene.ts";
-import { balance } from "./typeset.ts";
+import { shorten, wrap } from "./typeset.ts";
 
 export const STAMP = { width: 90, height: 120 } as const;
-const PICTURE = { x: 8, y: 8, w: 74, h: 76 } as const;
+export const PICTURE = { x: 8, y: 8, w: 74, h: 68 } as const;
 
 /** What a stamp needs to know about a show; the items of a selection fit as they are. */
 export interface StampItem {
@@ -17,10 +18,10 @@ export interface StampItem {
   date: string;
   /** May be empty for a show the visitor added. */
   city: string;
-  /** Venue, festival name or the visitor's own title. */
-  place: string;
+  /** Of the tour, the festival or the evening, in full. */
+  name: string;
   /** Absent for shows the visitor added. */
-  tour?: Pick<Tour, "title" | "kind" | "motif">;
+  tour?: Pick<Tour, "title" | "short" | "kind" | "motif">;
   /** The show's own drawing, where the one of its tour does not fit. */
   motif?: string;
 }
@@ -71,73 +72,87 @@ export function monthDay(date: string): string {
   return day === undefined ? `${month}月` : `${month}.${day}`;
 }
 
-/** The name on stamps of festivals, one-off events and shows the visitor added; the others carry the city. */
-export function eventName({ place, tour }: StampItem): string | null {
-  if (!tour || tour.kind === "festival") return withoutYear(place);
-  return tour.kind === "milestone" ? withoutYear(tour.title) : null;
+/** What the stamp calls the evening. */
+export const stampName = ({ name, tour }: StampItem): string =>
+  tour?.short !== undefined && name === tour.title ? tour.short : withoutYear(name);
+
+const CAPTION = { x: PICTURE.x, w: PICTURE.w, top: PICTURE.y + PICTURE.h, bottom: 115.6 } as const;
+
+/**
+ * Sizes in pixels of the image: type that is easy to read on a phone, small print, and how small a name may become
+ * before it is cut.
+ */
+const READABLE = 26;
+const SMALL_PRINT = 16;
+const SMALLEST = 13.5;
+
+/**
+ * How wide a stamp has to be on the image, in pixels, to give name, city and date. A narrower one gives the city alone.
+ * All stamps of a letter have one width, so all of them say the same things.
+ */
+export const NAMED = 148;
+
+interface Row {
+  text: string;
+  font: Font;
+  size: number;
 }
-
-const CAPTION = { x: PICTURE.x, w: PICTURE.w, top: PICTURE.y + PICTURE.h, h: 28 } as const;
-
-/** Type no smaller than this is worth a line of its own; a longer name is set in two or three lines. */
-const SMALL = 9.5;
 
 const fit = (text: string, size: number): number => Math.min(size, CAPTION.w / serifWidth(text));
 
-const text = (font: Font, content: string, size: number, y: number, color: string = palette.ink): TextShape => ({
-  kind: "text",
-  text: content,
-  x: CAPTION.x,
-  y,
-  size,
-  ...font,
-  fill: color,
-});
+/** A name in one line if it can be about as large as in two; one that is too long even then loses its end. */
+function nameRows(name: string, largest: { one: number; two: number }, smallest: number): Row[] {
+  const rows = (lines: string[], size: number) => lines.map((text): Row => ({ text, font: fonts.bold, size }));
+  const lines = twoLines(name, serifWidth);
+  const one = fit(name, largest.one);
+  const two = Math.min(...lines.map((line) => fit(line, largest.two)));
+  if (Math.max(one, two) < smallest) {
+    const width = CAPTION.w / smallest;
+    const [first = "", ...rest] = wrap(name, width, serifWidth);
+    const end = rest.length > 0 ? [shorten(name.slice(first.length).trim(), width, serifWidth)] : [];
+    return rows([shorten(first, width, serifWidth), ...end], smallest);
+  }
+  return lines.length === 1 || one > two * 0.9 ? rows([name], one) : rows(lines, two);
+}
 
-function paragraph(content: string): TextShape[] {
-  const options = [2, 3].map((count) => {
-    const lines = balance(content, count, serifWidth);
-    return { lines, size: Math.min(CAPTION.h / (count * 1.06), CAPTION.w / Math.max(...lines.map(serifWidth))) };
-  });
-  const { lines, size } = options.reduce((best, next) => (next.size > best.size ? next : best));
-  const leading = size * 1.1;
+/** Sets lines one below the other, in the middle of the room under the picture. */
+function stack(rows: readonly Row[]): TextShape[] {
   // Chinese characters reach from 0.86 above to 0.09 below the baseline.
-  const height = leading * (lines.length - 1) + size * 0.95;
-  const first = CAPTION.top + (CAPTION.h - height) / 2 + size * 0.86;
-  return lines.map((line, i) => text(fonts.bold, line, size, first + i * leading));
+  let end = 0;
+  const baselines = rows.map(({ size }, i) => {
+    const baseline = end + (i > 0 ? size * 0.16 : 0) + size * 0.86;
+    end = baseline + size * 0.09;
+    return baseline;
+  });
+  const start = (CAPTION.top + CAPTION.bottom - end) / 2;
+  return rows.map(({ text, font, size }, i) => ({
+    kind: "text",
+    text,
+    x: CAPTION.x,
+    y: start + baselines[i]!,
+    size,
+    ...font,
+    fill: palette.ink,
+  }));
 }
 
-function oneLine(content: string, minText: number): TextShape[] {
-  const size = fit(content, Math.min(CAPTION.h, minText));
-  return [text(fonts.bold, content, size, 98.6 + size * 0.36)];
+function caption(item: StampItem, width: number): TextShape[] {
+  const { city, date } = item;
+  const name = stampName(item);
+  const pixel = STAMP.width / width;
+  if (width < NAMED) {
+    const size = Math.min(28, READABLE * pixel);
+    if (city) return stack([{ text: city, font: fonts.bold, size: fit(city, size) }]);
+    return stack(nameRows(name, { one: size, two: 17 }, Math.min(17, SMALLEST * pixel)));
+  }
+  // Next to a long city there is no room for the year; it stands in the corner of the picture too.
+  const [full, short] = [formatDate(date), monthDay(date)].map((day) => `${city} ${day}`.trim());
+  const when = [full, short].find((text) => fit(text!, 10.2) >= SMALL_PRINT * pixel) ?? short!;
+  return stack([
+    ...nameRows(name, { one: 15.5, two: 11.2 }, SMALLEST * pixel),
+    ...(when ? [{ text: when, font: fonts.serif, size: fit(when, 10.2) }] : []),
+  ]);
 }
-
-function caption(item: StampItem, minText: number): TextShape[] {
-  const date = formatDate(item.date);
-  const name = eventName(item);
-  if (minText > SHORT_CAPTION) {
-    const line = oneLine(item.city || name || date, minText);
-    if (item.city !== "" || !name) return line;
-    const lines = paragraph(name);
-    return lines[0]!.size > line[0]!.size ? lines : line;
-  }
-  const small = Math.max(10.5, minText);
-  const [upper, lower] = [98.3, 110.4 + (small - 10.5) * 0.4];
-  if (name === null) {
-    return [text(fonts.bold, item.city, fit(item.city, Math.max(14.5, minText)), upper), text(fonts.serif, date, small, lower)];
-  }
-  const size = fit(name, 14.5);
-  if (size < Math.max(SMALL, minText)) {
-    const lines = paragraph(`${name} ${monthDay(item.date)}`);
-    // A name a little below the readable size still says more than the city alone.
-    return item.city === "" || lines[0]!.size > minText * 0.75 ? lines : oneLine(item.city, 20);
-  }
-  const second = `${item.city} ${date}`.trim();
-  return [text(fonts.bold, name, size, upper), text(fonts.serif, second, fit(second, small), lower)];
-}
-
-/** From this smallest readable size on there is room for the city only. */
-const SHORT_CAPTION = 14;
 
 /** A picture that waits to be stuck on, like the pale prints in a stamp album. */
 const VEIL = fill("rgba(255, 255, 255, 0.86)", box(PICTURE.x - 0.5, PICTURE.y - 0.5, PICTURE.w + 1, PICTURE.h + 1));
@@ -155,18 +170,21 @@ export const waitingScene: Scene = {
   shapes: [{ ...slot, width: 0.5, dash: [2.4, 2] }, pictureOf(motifs.envelope), VEIL],
 };
 
-/**
- * `minText` is the smallest readable type size in stamp units; a stamp drawn small gets a larger,
- * shorter caption instead of a tiny one.
- */
-export function stampScene(item: StampItem, state: StampState = "on", minText = 0): Scene {
+/** `width` is that of the stamp on the image, in pixels: a small one says less, in larger type. */
+export function stampScene(item: StampItem, state: StampState = "on", width = Infinity): Scene {
   const motif = motifById(item.motif ?? item.tour?.motif ?? "postbox");
   const picture = pictureOf(motif);
-  if (state === "slot") return { ...STAMP, shapes: [slot, picture, VEIL, ...caption(item, minText)] };
+  if (state === "slot") return { ...STAMP, shapes: [slot, picture, VEIL, ...caption(item, width)] };
+  const size = Math.min(9.2, Math.max(8, (20 * STAMP.width) / width));
   const year: TextShape = {
-    ...text(fonts.bold, item.date.slice(0, 4), 8, PICTURE.y + 9.4, motif.year),
+    kind: "text",
+    text: item.date.slice(0, 4),
     x: PICTURE.x + PICTURE.w - 3.4,
+    y: PICTURE.y + size * 1.1,
+    size,
+    ...fonts.bold,
+    fill: motif.year,
     align: "end",
   };
-  return { ...STAMP, shapes: [shadow, sheet, picture, ...(minText > SHORT_CAPTION ? [] : [year]), ...caption(item, minText)] };
+  return { ...STAMP, shapes: [shadow, sheet, picture, ...(width < NAMED ? [] : [year]), ...caption(item, width)] };
 }

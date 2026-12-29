@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { layoutStamps, layoutStrip, rowCounts, type PlacedStamp, type Zone } from "../../../src/art/layout.ts";
-import { STAMP } from "../../../src/art/stamp.ts";
+import { NAMED, STAMP } from "../../../src/art/stamp.ts";
 import { nights } from "./fixtures.ts";
 
 const tall: Zone = { x: 104, y: 380, w: 872, h: 990, bleed: 78 };
@@ -42,8 +42,10 @@ const visible = (stamps: readonly PlacedStamp[], points: [number, number][]): nu
   });
 
 const grid = (columns: number[], rows: number[]) => columns.flatMap((u) => rows.map((v): [number, number] => [u, v]));
-const PICTURE = grid([13, 22, 31, 40, 50, 59, 68, 77], [13, 22, 31, 41, 51, 60, 70, 79]);
-const CITY = grid([12, 20, 28, 36], [92, 101]);
+const PICTURE = grid([13, 22, 31, 40, 50, 59, 68, 77], [12, 21, 29, 38, 46, 55, 63, 72]);
+const WORDS = grid([12, 21, 30, 39, 48, 57], [82, 88, 94, 100, 106, 111]);
+/** Everywhere a name, a city or a date can be. */
+const CAPTION = grid([9, 18, 27, 36, 45, 54, 63, 72, 80], [79, 86, 93, 100, 107, 111]);
 
 describe("layoutStamps", () => {
   it.each(COUNTS)("places %i stamps, all of one size, on the paper or just over its edge", (count) => {
@@ -64,15 +66,26 @@ describe("layoutStamps", () => {
     }
   });
 
-  it.each(COUNTS)("buries no picture among %i stamps and leaves most cities readable", (count) => {
+  it.each(COUNTS)("buries no picture among %i stamps and leaves most words readable", (count) => {
     for (const zone of [tall, wide]) {
       const stamps = layoutStamps(ids(count), zone);
       const pictures = visible(stamps, PICTURE);
-      const readable = visible(stamps, CITY).filter((share) => share > 0.85).length / count;
+      const readable = visible(stamps, WORDS).filter((share) => share > 0.92).length / count;
       const average = pictures.reduce((sum, share) => sum + share, 0) / count;
-      expect(Math.min(...pictures)).toBeGreaterThan(count <= 12 ? 0.8 : 0.2);
-      expect(average).toBeGreaterThan(count <= 40 ? 0.8 : 0.65);
-      expect(readable).toBeGreaterThan(count <= 12 ? 0.99 : 0.6);
+      expect(Math.min(...pictures)).toBeGreaterThan(count <= 12 ? 0.8 : count <= 150 ? 0.2 : 0.15);
+      expect(average).toBeGreaterThan(count <= 40 ? 0.8 : count <= 150 ? 0.65 : 0.6);
+      expect(readable).toBeGreaterThan(count <= 24 ? 0.99 : 0.75);
+    }
+  });
+
+  it.each([
+    ["a story", tall, 30],
+    ["the feed", wide, 24],
+  ])("covers no name in %s, and makes the stamps of a pile too small for one", (_, zone, most) => {
+    for (let count = 1; count <= 60; count++) {
+      const stamps = layoutStamps(ids(count), zone);
+      expect(stamps[0]!.w >= NAMED, `${count} stamps`).toBe(count <= most);
+      if (count <= most) expect(Math.min(...visible(stamps, CAPTION)), `${count} stamps`).toBeGreaterThan(0.96);
     }
   });
 
@@ -116,7 +129,9 @@ describe("layoutStrip", () => {
     for (let count = 0; count <= 6; count++) {
       const stamps = layoutStrip(ids(count), zone);
       expect(stamps.map(({ id }) => id)).toEqual(ids(count));
+      if (count > 0) expect(Math.min(...visible(stamps, CAPTION))).toBeGreaterThan(0.96);
       for (const { x, y, w, h } of stamps) {
+        expect(w).toBeGreaterThanOrEqual(NAMED);
         expect(x).toBeGreaterThanOrEqual(zone.x - 0.01);
         expect(x + w).toBeLessThanOrEqual(zone.x + zone.w + 0.01);
         expect(y).toBeGreaterThan(zone.y - 20);

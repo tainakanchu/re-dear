@@ -1,6 +1,7 @@
 /** The image: one canvas for the preview and for the export. */
 import { LIMITS, type ImageDesign, type ImageSize } from "../../shared/types.ts";
 import { formatDate } from "../lib/format.ts";
+import { twoLines } from "../lib/phrases.ts";
 import { ensureFonts, fonts, type Font } from "./fonts.ts";
 import { layoutStamps, layoutStrip, type PlacedStamp, type Rect, type Zone } from "./layout.ts";
 import { letterText } from "./messages.ts";
@@ -8,8 +9,8 @@ import { layoutNights, WITH_STAMPS } from "./nights.ts";
 import { palette, SHADOW } from "./palette.ts";
 import { blackAndWhite } from "./photo.ts";
 import { drawScene, type Context2D, type Scene } from "./scene.ts";
-import { eventName, monthDay, STAMP, stampScene, waitingScene, type StampItem } from "./stamp.ts";
-import { balance, measureWith, write, type Line } from "./typeset.ts";
+import { monthDay, STAMP, stampName, stampScene, waitingScene, type StampItem } from "./stamp.ts";
+import { measureWith, write, type Line } from "./typeset.ts";
 
 export interface LetterOptions {
   /** Oldest first. */
@@ -26,9 +27,6 @@ export interface LetterOptions {
 }
 
 export const COVER_STAMPS = 6;
-
-/** Smallest readable type on the image; only the footer is a little smaller. */
-const MIN_TEXT = 26;
 
 const LEFT = 100;
 const RIGHT = 980;
@@ -114,8 +112,7 @@ export function drawPocket(ctx: Context2D, { width, height, pocket: [side, middl
 }
 
 /** The drawing of a stamp that lies on the image at this width. */
-export const placedScene = (item: StampItem, { w }: PlacedStamp): Scene =>
-  stampScene(item, "on", (MIN_TEXT * STAMP.width) / w);
+export const placedScene = (item: StampItem, { w }: PlacedStamp): Scene => stampScene(item, "on", w);
 
 function drawStamps(ctx: Context2D, items: readonly StampItem[], placed: readonly PlacedStamp[]): void {
   const byId = new Map(items.map((item) => [item.id, item]));
@@ -149,8 +146,9 @@ function setSignature(ctx: Context2D, name: string): Signature {
   const full = 46;
   const signed = [...name].slice(0, LIMITS.name).join("").trim() || letterText.someone;
   const single = Math.min(full, (full * width) / measure(signed, fonts.hand, full));
-  const size = single >= 34 ? single : Math.min(40, (40 * width * 2 * 0.94) / measure(signed, fonts.hand, 40));
-  const lines = single >= 34 ? [signed] : balance(signed, 2, (text) => measure(text, fonts.hand, size));
+  const lines = single >= 34 ? [signed] : twoLines(signed, (text) => measure(text, fonts.hand, full));
+  const longest = Math.max(...lines.map((text) => measure(text, fonts.hand, 40)));
+  const size = single >= 34 ? single : Math.max(34, Math.min(40, (40 * width) / longest));
   const leading = size * 1.25;
   return { lines, size, leading, rise: (lines.length - 1) * leading + 68 };
 }
@@ -312,15 +310,14 @@ export function letterTexts({ items, name, design, siteLabel }: LetterOptions): 
   const { greeting, closing, someone, thanks, letter, cover, footer } = letterText;
   const dates = items.map(({ date }) => formatDate(date) + monthDay(date)).join("");
   const cities = items.map(({ city }) => city).join("");
-  const names = items.map((item) => eventName(item) ?? "").join("");
-  const places = items.map(({ place }) => place).join("");
+  const names = items.map((item) => item.name + stampName(item)).join("");
   const byDesign = {
     stamps: thanks.join(""),
-    letter: Object.values(letter).flat().join("") + dates + cities + places,
+    letter: Object.values(letter).flat().join("") + dates + cities + names,
     cover: "",
   };
   return new Map<Font, string>([
-    [fonts.bold, dates + cities + names + (design === "cover" ? cover.choosePhoto : "")],
+    [fonts.bold, `${dates}${cities}${names}…` + (design === "cover" ? cover.choosePhoto : "")],
     [fonts.serif, dates + cities + footer.page + footer.unofficial + siteLabel + (design === "cover" ? cover.photoStays : "")],
     [fonts.hand, `${name}${someone}…${byDesign[design]}`],
     [fonts.latinHand, greeting + closing],

@@ -1,15 +1,17 @@
 /** The nights as a list on the letter: as roomy as possible, and never one left out. */
 import { fonts } from "./fonts.ts";
 import type { Rect } from "./layout.ts";
-import { monthDay, withoutYear, type StampItem } from "./stamp.ts";
+import { monthDay, stampName, withoutYear, type StampItem } from "./stamp.ts";
 import { shorten, wrap, type Line, type Measure } from "./typeset.ts";
 
 /** Type larger than this looks like a poster, smaller is hard to read on a phone. */
 const SIZES = [40, 38, 36, 34, 32, 30, 28, 26] as const;
 const SMALLEST = 26;
 const LEADING = 1.5;
-/** How much a line may be squeezed before it is cut. */
-const SQUEEZE = 0.86;
+/** Rows may move this close together to stay in one column. */
+const TIGHT = 1.42;
+/** How much a name may be squeezed before it is cut. */
+const SQUEEZE = 0.82;
 
 export interface NightList {
   lines: Line[];
@@ -22,14 +24,14 @@ export interface NightList {
 /** Up to this many nights the letter shows their stamps below the list, if there is room. */
 export const WITH_STAMPS = 12;
 
-/** Between date, city and place, in type sizes. */
+/** Between date, city and name, in type sizes. */
 const GAP = 0.45;
 
 const baselines = (area: Rect, rows: number, leading: number): number[] =>
   Array.from({ length: rows }, (_, i) => area.y + (i + 1) * leading);
 
 /**
- * One night per row in one or two columns: year (once), date, city, venue or festival.
+ * One night per row in one or two columns: year (once), date, city, name.
  * Null when the rows do not fit, or, unless `cut` is allowed, when a name does not.
  */
 function table(items: readonly StampItem[], area: Rect, columns: number, size: number, cut: boolean, measure: Measure): NightList | null {
@@ -37,12 +39,13 @@ function table(items: readonly StampItem[], area: Rect, columns: number, size: n
   // A short list stays tight and leaves room for the stamps themselves.
   const loosest = size * LEADING * (items.length > WITH_STAMPS ? 1.3 : 1);
   const leading = Math.floor(Math.min(area.h / perColumn, loosest));
-  if (leading < Math.floor(size * LEADING)) return null;
-  const rows = items.map(({ date, city, place }) => ({
-    year: date.slice(0, 4),
-    date: monthDay(date),
-    city,
-    place: withoutYear(place),
+  if (leading < Math.floor(size * TIGHT)) return null;
+  const rows = items.map((item) => ({
+    year: item.date.slice(0, 4),
+    date: monthDay(item.date),
+    city: item.city,
+    // Half a page is too narrow for some names in full.
+    name: columns === 1 ? withoutYear(item.name) : stampName(item),
   }));
   const hand = (text: string) => measure(text, fonts.hand, size);
   const gap = size * GAP;
@@ -55,11 +58,11 @@ function table(items: readonly StampItem[], area: Rect, columns: number, size: n
   const cityWidth = column(rows.map(({ city }) => city));
   const between = size;
   const columnWidth = (area.w - between * (columns - 1)) / columns;
-  const placeWidth = columnWidth - yearWidth - dateWidth - cityWidth;
-  // A venue cut down to a few letters says less than the city alone.
-  if (placeWidth < size * 5) return null;
-  if (!cut && rows.some(({ place }) => hand(place) * SQUEEZE > placeWidth)) return null;
-  const lines = rows.flatMap(({ year, date, city, place }, i): Line[] => {
+  const nameWidth = columnWidth - yearWidth - dateWidth - cityWidth;
+  // A name cut down to a few letters says less than the city alone.
+  if (nameWidth < size * 5) return null;
+  if (!cut && rows.some(({ name }) => hand(name) * SQUEEZE > nameWidth)) return null;
+  const lines = rows.flatMap(({ year, date, city, name }, i): Line[] => {
     const row = i % perColumn;
     const x = area.x + Math.floor(i / perColumn) * (columnWidth + between);
     const y = area.y + (row + 1) * leading;
@@ -70,9 +73,9 @@ function table(items: readonly StampItem[], area: Rect, columns: number, size: n
       { ...written, text: city, x: x + yearWidth + dateWidth },
       {
         ...written,
-        text: shorten(place, placeWidth / SQUEEZE, hand),
+        text: shorten(name, nameWidth / SQUEEZE, hand),
         x: x + yearWidth + dateWidth + cityWidth,
-        maxWidth: placeWidth,
+        maxWidth: nameWidth,
       },
     ];
     return cells.filter(({ text }) => text !== "");
@@ -119,8 +122,8 @@ function paragraphs(
 }
 
 const datesAndCities = (nights: readonly StampItem[]) =>
-  nights.map(({ date, city, place }) => `${monthDay(date)} ${city || place}`.trim());
-const citiesOnly = (nights: readonly StampItem[]) => [...new Set(nights.map(({ city, place }) => city || place))];
+  nights.map(({ date, city, name }) => `${monthDay(date)} ${city || name}`.trim());
+const citiesOnly = (nights: readonly StampItem[]) => [...new Set(nights.map(({ city, name }) => city || name))];
 
 /**
  * Tries the roomiest arrangement first: a table, two columns, then the dates or just the cities of each year.

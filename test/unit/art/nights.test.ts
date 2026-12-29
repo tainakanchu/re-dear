@@ -17,7 +17,7 @@ describe("layoutNights", () => {
         expect(x + Math.min(maxWidth, widthOf(text, size))).toBeLessThanOrEqual(area.x + area.w + 0.5);
         expect(rules).toContain(y);
         // Squeezed at most as much as handwriting can take.
-        expect(widthOf(text, size) * 0.85).toBeLessThan(maxWidth);
+        expect(widthOf(text, size) * 0.81).toBeLessThan(maxWidth);
       }
     }
   });
@@ -47,7 +47,7 @@ describe("layoutNights", () => {
   });
 
   it("writes only as much of a date as the visitor remembers", () => {
-    const own = (date: string, city: string) => ({ id: date, date, city, place: "学園祭ライブ" });
+    const own = (date: string, city: string) => ({ id: date, date, city, name: "学園祭ライブ" });
     const items = [own("2018", "台北"), own("2019-05", "大阪"), own("2019-11-04", ""), own("2022", "")];
     const { lines } = layoutNights(items, story, measure);
     const rows = [...new Set(lines.map(({ y }) => y))];
@@ -63,8 +63,8 @@ describe("layoutNights", () => {
   });
 
   it("wastes no room on a column that nobody fills", () => {
-    const [year, place] = layoutNights([{ id: "a", date: "2018", city: "", place: "学園祭ライブ" }], story, measure).lines;
-    expect(place!.x).toBeLessThan(year!.x + widthOf(year!.text, year!.size) + year!.size);
+    const [year, name] = layoutNights([{ id: "a", date: "2018", city: "", name: "学園祭ライブ" }], story, measure).lines;
+    expect(name!.x).toBeLessThan(year!.x + widthOf(year!.text, year!.size) + year!.size);
   });
 
   it("keeps stray spaces out of a crowded list too", () => {
@@ -73,6 +73,14 @@ describe("layoutNights", () => {
       for (const text of written) expect(text).toBe(text.trim());
     }
     expect(layoutNights(nights(90), story, measure).lines.map(({ text }) => text).join("|")).toMatch(/\d月/);
+  });
+
+  it("calls a tour by its full name, or by its short one where two columns leave less room", () => {
+    const items = nights(60).filter(({ city }) => city.length === 2);
+    const written = (count: number) => layoutNights(items.slice(0, count), story, measure).lines.map(({ text }) => text);
+    expect(written(12)).toContain("Middle of a Two-way Street");
+    expect(written(30)).toContain("Two-way Street");
+    for (const count of [12, 24, 30]) for (const text of written(count)) expect(text).not.toContain("…");
   });
 
   it("is empty without nights", () => {

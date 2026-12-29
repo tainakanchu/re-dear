@@ -99,7 +99,7 @@ function Row({ show: { id, date, title, city, motif }, onEdit }: { show: OwnShow
       <button type="button" className="text-button" onClick={onEdit}>
         {text.own.edit}
       </button>
-      <button type="button" className="text-button" onClick={() => takeOff({ id, date, city, place: title, motif })}>
+      <button type="button" className="text-button" onClick={() => takeOff({ id, date, city, name: title, motif })}>
         {text.own.remove}
       </button>
     </div>

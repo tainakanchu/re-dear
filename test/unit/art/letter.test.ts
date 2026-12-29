@@ -2,6 +2,8 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { ImageDesign, ImageSize } from "../../../shared/types.ts";
 import { COVER_STAMPS, imageSize, letterTexts, renderLetter, type LetterOptions } from "../../../src/art/letter.ts";
 import { letterText } from "../../../src/art/messages.ts";
+import { monthDay } from "../../../src/art/stamp.ts";
+import { formatDate } from "../../../src/lib/format.ts";
 import { nights, Recorder } from "./fixtures.ts";
 
 beforeAll(() => {
@@ -15,9 +17,6 @@ const SITE = "example.org/re-dear";
 const FOOTER: string[] = [letterText.footer.page, letterText.footer.unofficial, SITE];
 
 const every = DESIGNS.flatMap((design) => SIZES.flatMap((size) => COUNTS.map((count) => ({ design, size, count }))));
-
-const isEventName = (text: string) =>
-  nights(12).some(({ place, tour }) => tour?.kind !== "oneman" && place.includes(text.replace(/ [\d.月]+$/, "")));
 
 function render(options: Partial<LetterOptions> & { count: number }) {
   const { count, ...rest } = options;
@@ -39,16 +38,15 @@ describe("renderLetter", () => {
   it.each(every)("$design, $size, $count: keeps its words readable and clear of Instagram's interface", (options) => {
     const { height } = imageSize(options.size);
     const [top, bottom] = options.size === "story" ? [250, height - 250] : [56, height - 56];
-    for (const { text, left, right, y, size } of render(options).written) {
+    for (const { text, left, right, y, size, family } of render(options).written) {
       expect(y - size * 0.75, text).toBeGreaterThanOrEqual(top);
       expect(y, text).toBeLessThanOrEqual(bottom);
       expect(left, text).toBeGreaterThan(20);
       expect(right, text).toBeLessThan(1060);
       if (FOOTER.includes(text)) expect(size).toBeGreaterThanOrEqual(22);
-      // The year in the corner of a stamp belongs to its picture; long names may be a little smaller.
-      else if (options.count <= 12 && !/^20\d\d$/.test(text)) {
-        expect(size, text).toBeGreaterThan(isEventName(text) ? 19 : text.length === 4 ? 24 : 25);
-      }
+      else if (!family.includes("Noto Serif")) expect(size, text).toBeGreaterThan(25);
+      // The year in the corner of a stamp belongs to its picture.
+      else if (!/^20\d\d$/.test(text)) expect(size, text).toBeGreaterThan(options.count <= 80 ? 15.9 : 15);
     }
   });
 
@@ -57,6 +55,21 @@ describe("renderLetter", () => {
     for (const line of FOOTER) expect(words).toContain(line);
     expect(words).toContain("Dear Sweet John,");
     expect(words).toContain("With love,");
+  });
+
+  it("says the same things on every stamp of a letter: name, city and date, or the city alone", () => {
+    for (const size of SIZES) {
+      for (const count of [1, 3, 9, 12, 24, 40, 80]) {
+        const { written, options } = render({ count, size });
+        const words = written.map(({ text }) => text);
+        const days = options.items.filter(({ date }) => date.length === 10);
+        const dated = days.filter(({ city, date }) =>
+          [formatDate(date), monthDay(date)].some((day) => words.includes(`${city} ${day}`)),
+        );
+        expect(dated).toHaveLength(count <= 24 ? days.length : 0);
+        expect(words.filter((text) => text === "Two-way" || text === "Two-way Street").length > 0).toBe(count <= 24);
+      }
+    }
   });
 
   it("puts every show on the stamps and returns where", () => {
@@ -117,8 +130,8 @@ describe("renderLetter", () => {
     };
     expect(signature("小安").map(({ text }) => text)).toEqual(["小安"]);
     expect(signature("  ").map(({ text }) => text)).toEqual([letterText.someone]);
-    const long = signature("一二三四五六七八九十一二三四五六七八九十多餘的字");
-    expect(long.map(({ text }) => text)).toEqual(["一二三四五六七八九十", "一二三四五六七八九十"]);
+    const long = signature("陳林黃張李王吳劉蔡楊許鄭謝郭洪邱曾廖賴徐多餘的字");
+    expect(long.map(({ text }) => text)).toEqual(["陳林黃張李王吳劉蔡楊", "許鄭謝郭洪邱曾廖賴徐"]);
     for (const { left, size } of [...long, ...signature("MMMMMMMMMMMMMMMMMMMM")]) {
       expect(left).toBeGreaterThan(440);
       expect(size).toBeGreaterThanOrEqual(34);

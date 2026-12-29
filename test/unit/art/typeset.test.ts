@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { balance, shorten, wrap } from "../../../src/art/typeset.ts";
+import { shorten, wrap } from "../../../src/art/typeset.ts";
 import { widthOf } from "./fixtures.ts";
 
 const ems = (text: string) => widthOf(text, 1);
@@ -30,14 +30,6 @@ describe("wrap", () => {
     for (let width = 1; width < 30; width++) {
       expect(wrap(text, width, ems).join("").replaceAll(" ", "")).toBe(text.replaceAll(" ", ""));
     }
-  });
-});
-
-describe("balance", () => {
-  it("makes lines of similar length", () => {
-    expect(balance("貢寮國際海洋音樂祭", 2, ems)).toEqual(["貢寮國際海", "洋音樂祭"]);
-    expect(balance("一二三四五六七八九十一二三四五六七八九十", 2, ems).map(ems)).toEqual([10, 10]);
-    expect(balance("祭", 3, ems)).toEqual(["祭"]);
   });
 });
 

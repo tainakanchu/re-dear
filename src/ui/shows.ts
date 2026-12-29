@@ -1,5 +1,5 @@
 import { showById, tourById } from "../../shared/data.ts";
-import { eventName, type StampItem } from "../art/stamp.ts";
+import { withoutYear, type StampItem } from "../art/stamp.ts";
 import { formatDate } from "../lib/format.ts";
 import { selectionItems, type SelectionItem } from "../lib/picker.ts";
 import { store } from "../state/index.ts";
@@ -17,8 +17,9 @@ export function listedItem(id: string): SelectionItem {
   return item;
 }
 
-/** What a show goes by in a message: the name of the event, else the city. */
-export const showName = (item: StampItem): string => eventName(item) ?? item.city;
+/** What a show goes by in a message: a stop of a tour or a series by its city, everything else by its name. */
+export const showName = ({ name, city, tour }: StampItem): string =>
+  tour && tour.kind !== "festival" && tour.kind !== "milestone" ? city : withoutYear(name);
 
 export function takeOff(item: StampItem): void {
   const undo = store.remove(item.id);

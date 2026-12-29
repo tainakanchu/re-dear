@@ -6,17 +6,13 @@ import { STAMP, stampScene, type StampItem, type StampState } from "../art/stamp
 /** The drawing on the stamp of a show: its own, or that of its tour. */
 export const motifOf = ({ motif, tour }: StampItem): string => motif ?? tour?.motif ?? "";
 
-/** The picture gives up a little height to the larger lettering below it. */
-const PICTURE_HEIGHT = 72;
-
 /**
  * A stamp without its lettering. The page sets city and date as text of its own, because at this
  * size the printed ones would be too small to read.
  */
 function unlettered(motif: string, state: StampState): Scene {
-  const scene = stampScene({ id: motif, date: "", city: "", place: "", motif }, state);
-  const shapes = scene.shapes.filter(({ kind }) => kind !== "text");
-  return { ...scene, shapes: shapes.map((shape) => (shape.kind === "window" ? { ...shape, h: PICTURE_HEIGHT } : shape)) };
+  const scene = stampScene({ id: motif, date: "", city: "", name: "", motif }, state);
+  return { ...scene, shapes: scene.shapes.filter(({ kind }) => kind !== "text") };
 }
 
 const stamps = new Map<string, Scene>();

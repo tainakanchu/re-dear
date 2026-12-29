@@ -1,0 +1,86 @@
+/** Where a line of Chinese, Japanese or English may end without tearing apart what belongs together. */
+
+/**
+ * The ends of clauses: after punctuation, before a bracket, and at a space next to a Chinese character
+ * unless it is inside brackets or follows a number, as in 6.5 屆.
+ */
+const CLAUSE = /(?<=[，、：》])(?=.)|(?=（)|( )(?:(?<!\d )(?=\p{Script=Han})|(?<=\p{Script=Han} ))(?![^（]*）)/u;
+
+/** The clauses of a line, with the space between two of them, or undefined for none, in every second place. */
+export const clauses = (line: string): (string | undefined)[] => line.split(CLAUSE);
+
+// A line must not begin with these, nor end with those. Japanese adds its small and repeating letters.
+const CLOSING = /^[，。、；：！？）」』〉》】…,.;:!?)\]・ー々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ]/u;
+const OPENING = /[（「『〈《【(\[]$/u;
+
+/** The smallest pieces a line can be broken between: single Chinese characters, whole Latin words. */
+export function pieces(text: string): string[] {
+  const out: string[] = [];
+  for (const piece of text.match(/[\p{Script=Latin}\p{N}\p{M}'’&@./+:-]+|\s+|./gsu) ?? []) {
+    const last = out.at(-1);
+    if (last !== undefined && (CLOSING.test(piece) || OPENING.test(last))) out[out.length - 1] = last + piece;
+    else out.push(piece);
+  }
+  return out;
+}
+
+/** What an evening with music is called. A line likes to begin with such a word and never ends inside it. */
+const GATHERING = /(?:簡單)?生活節|音樂(?:節|祭|季|會|大賞)|演唱會|唱談祭/gu;
+
+/** Single characters that belong to the word before them. */
+const TRAILING = /^[節祭季會展賞屆們者的の吧嗎呢了著過裡]$/u;
+
+/** How much a reader minds a break, as a factor on the length of the line that it makes. */
+const LOSS = { clause: 1, phrase: 1.05, space: 1.15, word: 1.35, character: 2.2 } as const;
+
+/** Where words end that the browser knows; one it does not know falls apart into single characters. */
+function* wordEnds(text: string): Generator<number> {
+  // Missing in some older browsers.
+  if (!("Segmenter" in Intl)) return;
+  let before = "";
+  for (const { segment, index } of new Intl.Segmenter("zh-Hant", { granularity: "word" }).segment(text)) {
+    // A character left over belongs to its neighbour: 綠|生活, 音樂|節.
+    if ([...segment].length > 1 && ([...before].length > 1 || TRAILING.test(before))) yield index;
+    before = segment;
+  }
+}
+
+/** Every place where a line may end, with what it costs. */
+function breaks(text: string): Map<number, number> {
+  const costs = new Map<number, number>();
+  let end = 0;
+  for (const piece of pieces(text)) {
+    costs.set(end, /^\s/.test(piece) ? LOSS.space : LOSS.character);
+    end += piece.length;
+  }
+  const improve = (index: number, cost: number) => {
+    const present = costs.get(index);
+    if (present !== undefined && present > cost) costs.set(index, cost);
+  };
+  for (const index of wordEnds(text)) improve(index, LOSS.word);
+  for (const { index } of text.matchAll(/(?<=[的の])./gsu)) improve(index, LOSS.phrase);
+  for (const { index } of text.matchAll(/[跟與]/gu)) improve(index, LOSS.phrase);
+  for (const { index, 0: word } of text.matchAll(GATHERING)) {
+    improve(index, LOSS.phrase);
+    for (let inside = 1; inside < word.length; inside++) costs.delete(index + inside);
+  }
+  let at = 0;
+  for (const part of clauses(text)) {
+    improve(at, LOSS.clause);
+    at += part?.length ?? 0;
+  }
+  return costs;
+}
+
+/**
+ * Divides a text into two lines where a reader would pause, and as evenly as that allows. A text that
+ * cannot be divided stays in one.
+ */
+export function twoLines(text: string, widthOf: (line: string) => number): string[] {
+  const divided = [...breaks(text)].flatMap(([index, cost]) => {
+    const lines = [text.slice(0, index).trim(), text.slice(index).trim()];
+    return lines.includes("") ? [] : [{ lines, loss: Math.max(...lines.map(widthOf)) * cost }];
+  });
+  if (divided.length === 0) return [text];
+  return divided.reduce((best, next) => (next.loss < best.loss ? next : best)).lines;
+}

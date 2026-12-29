@@ -7,15 +7,15 @@ const item = (date: string, extra: Partial<SelectionItem> = {}): SelectionItem =
   id: date,
   date,
   city: "高雄",
-  place: "LIVE WAREHOUSE",
+  name: "In Mind",
   ...extra,
 });
 
 describe("caption", () => {
   it("has a thank-you, a line per show and two hashtags", () => {
-    const items = [item("2018-03-17"), item("2019-03-02", { city: "", place: "#1 校園場" })];
+    const items = [item("2018-03-17"), item("2019-03-02", { city: "", name: "#1 校園場" })];
     expect(buildCaption(items)).toBe(
-      "謝謝甜約翰，陪我們走過最初的十年。\n\n2018.3.17 高雄 LIVE WAREHOUSE\n2019.3.2 # 1 校園場\n\n#甜約翰 #SweetJohn",
+      "謝謝甜約翰，陪我們走過最初的十年。\n\n2018.3.17 高雄 In Mind\n2019.3.2 # 1 校園場\n\n#甜約翰 #SweetJohn",
     );
   });
 
@@ -34,7 +34,7 @@ describe("caption", () => {
   });
 
   it("keeps every line right up to the limit", () => {
-    const length = (place: string) => buildCaption([item("2018-03-17", { place })]).length;
+    const length = (name: string) => buildCaption([item("2018-03-17", { name })]).length;
     const room = CAPTION_LIMIT - length("x") + 1;
     expect(length("x".repeat(room))).toBe(CAPTION_LIMIT);
     expect(length("x".repeat(room + 1))).toBeLessThan(200);

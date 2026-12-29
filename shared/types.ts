@@ -41,6 +41,8 @@ export interface Show {
 export interface Tour {
   id: string;
   title: string;
+  /** For the stamps, where the title is too long for two lines. */
+  short?: string;
   subtitle?: string;
   /** Album era, id from albums.json. */
   album: string | null;

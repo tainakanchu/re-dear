@@ -138,12 +138,18 @@ describe("own shows", () => {
       { shows: ["2023-02-17-西安", "fest-2019", "gone"], own },
       { showById, tourById },
     );
-    expect(items.map((i) => [i.id, i.city, i.place, i.region, i.tour?.id])).toEqual([
+    expect(items.map((i) => [i.id, i.city, i.name, i.region, i.tour?.id])).toEqual([
       ["own-a", "", "Campus night", undefined, undefined],
       ["fest-2019", "台北", "浮現祭 2019", "TW", "fest"],
-      ["2023-02-17-西安", "西安", "星球工厂", "CN", "spring"],
+      ["2023-02-17-西安", "西安", "Spring", "CN", "spring"],
       ["own-b", "台中", "校園場", undefined, undefined],
     ]);
+  });
+
+  it("go by the title of an evening before that of its tour", () => {
+    const extra = show("2024-05-05", "spring", "台北", { id: "extra", title: "Spring 加場" });
+    const [item] = selectionItems({ shows: ["extra"], own: [] }, { showById: new Map([["extra", extra]]), tourById });
+    expect(item?.name).toBe("Spring 加場");
   });
 
   it("carry a show's own drawing", () => {

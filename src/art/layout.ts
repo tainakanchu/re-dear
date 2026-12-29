@@ -1,5 +1,5 @@
 /** Where the stamps go: from one large stamp to an envelope covered in them. */
-import { seeded, STAMP, stampTilt } from "./stamp.ts";
+import { NAMED, seeded, STAMP, stampTilt } from "./stamp.ts";
 
 export interface Rect {
   x: number;
@@ -21,7 +21,7 @@ export interface Zone extends Rect {
 
 const ASPECT = STAMP.width / STAMP.height;
 
-/** Up to here the stamps lie side by side; more of them become a pile. */
+/** Up to here the stamps lie side by side; more of them overlap, and in the end they become a pile. */
 const CALM = 12;
 
 const mix = (from: number, to: number, t: number) => from + (to - from) * t;
@@ -60,42 +60,57 @@ function placeFew(ids: readonly string[], zone: Rect): PlacedStamp[] {
   });
 }
 
-function placeRows(ids: readonly string[], zone: Rect): PlacedStamp[] {
-  const gap = 1.06;
+interface Rows {
+  /** The least and the greatest distance between neighbours, as a share of their size. */
+  step: readonly [least: number, greatest: number];
+  /** How far a stamp strays from its place if there is this much more than the least distance, both as a share of its size. */
+  stray: (free: number) => number;
+  /** Times their resting angle. */
+  lean: number;
+}
+
+const SIDE_BY_SIDE: Rows = { step: [1.06, 1.2], stray: () => 0.02, lean: 1 };
+/** Only the white borders lie on one another, and still do when two neighbours stray towards each other. */
+const BY_THE_BORDERS: Rows = { step: [0.965, 1.1], stray: (free) => Math.max(0.008, free / 2), lean: 1.4 };
+
+function placeRows(ids: readonly string[], zone: Rect, { step: [least, greatest], stray, lean }: Rows): PlacedStamp[] {
   const widest = (rows: number) =>
-    Math.min(zone.w / (1 + (Math.ceil(ids.length / rows) - 1) * gap), (zone.h / (1 + (rows - 1) * gap)) * ASPECT);
+    Math.min(zone.w / (1 + (Math.ceil(ids.length / rows) - 1) * least), (zone.h / (1 + (rows - 1) * least)) * ASPECT);
   const rows = ids.map((_, i) => i + 1).reduce((best, next) => (widest(next) > widest(best) ? next : best));
   const w = widest(rows);
   const h = w / ASPECT;
   // Room that is left goes between the stamps, up to a point.
   const step = (length: number, size: number, count: number) =>
-    count === 1 ? 0 : Math.min(size * 1.2, (length - size) / (count - 1));
+    count === 1 ? 0 : Math.min(size * greatest, (length - size) / (count - 1));
   const stepX = step(zone.w, w, Math.ceil(ids.length / rows));
   const stepY = step(zone.h, h, rows);
+  const strayX = w * stray(stepX / w - least);
+  const strayY = h * stray(stepY / h - least);
   let next = 0;
   return rowCounts(ids.length, rows).flatMap((length, row) =>
     Array.from({ length }, (_, column) => {
       const id = ids[next++]!;
       return {
         id,
-        x: zone.x + (zone.w - w) / 2 + stepX * (column - (length - 1) / 2) + seeded(id, "x") * w * 0.02,
-        y: zone.y + (zone.h - h) / 2 + stepY * (row - (rows - 1) / 2) + seeded(id, "y") * h * 0.02,
+        x: zone.x + (zone.w - w) / 2 + stepX * (column - (length - 1) / 2) + seeded(id, "x") * strayX,
+        y: zone.y + (zone.h - h) / 2 + stepY * (row - (rows - 1) / 2) + seeded(id, "y") * strayY,
         w,
         h,
-        angle: stampTilt(id),
+        angle: stampTilt(id) * lean,
       };
     }),
   );
 }
 
-/** Points that make a stamp recognisable, in stamp units: a grid over the picture, then the start of the city. */
+/** Points that make a stamp recognisable, in stamp units: a grid over the picture, then one over the start of its words. */
 const MARKS: readonly [x: number, y: number][] = [
-  ...[17, 36, 54, 73].flatMap((x) => [17, 36, 56, 75].map((y): [number, number] => [x, y])),
-  ...[12, 24, 36].flatMap((x) => [91, 101].map((y): [number, number] => [x, y])),
+  ...[17, 36, 54, 73].flatMap((x) => [16, 33, 50, 67].map((y): [number, number] => [x, y])),
+  ...[10, 22, 34, 46, 58].flatMap((x) => [84, 95, 107].map((y): [number, number] => [x, y])),
 ];
 const PICTURE_MARKS = 0xffff;
-const CITY_WEIGHT = 0.9;
-const ALL_MARKS = 16 + 6 * CITY_WEIGHT;
+/** A picture is known by any part of it, a word only when all of it can be read. */
+const WORDS_WEIGHT = 2;
+const ALL_MARKS = 16 + 15 * WORDS_WEIGHT;
 
 function countBits(bits: number): number {
   let count = 0;
@@ -143,7 +158,7 @@ function unburied(stamps: readonly PlacedStamp[]): PlacedStamp[] {
   const worth = (i: number) => {
     let hidden = 0;
     for (const { j, bits } of covers[i]!) if (height[j]! > height[i]!) hidden |= bits;
-    const lost = countBits(hidden & PICTURE_MARKS) + countBits(hidden & ~PICTURE_MARKS) * CITY_WEIGHT;
+    const lost = countBits(hidden & PICTURE_MARKS) + countBits(hidden & ~PICTURE_MARKS) * WORDS_WEIGHT;
     return -1 / (1.12 - lost / ALL_MARKS);
   };
   for (let round = 0; round < 4; round++) {
@@ -175,9 +190,10 @@ function placePile(ids: readonly string[], zone: Zone): PlacedStamp[] {
   const reach = zone.bleed * Math.min(1, crowd * 1.5);
   const area = { x: zone.x - reach, y: zone.y, w: zone.w + 2 * reach, h: zone.h };
   // All stamps together cover this many times the area.
-  const cover = mix(0.88, 1.62, crowd);
+  const cover = mix(0.88, 1.62, crowd ** 1.5);
   const shake = mix(0.1, 0.9, crowd);
-  const w = Math.sqrt((cover * area.w * area.h * ASPECT) / count);
+  // Too narrow for a name, because its beginning might be covered.
+  const w = Math.min(NAMED - 1, Math.sqrt((cover * area.w * area.h * ASPECT) / count));
   const h = w / ASPECT;
   const rows = Math.max(1, Math.round(Math.sqrt((count * area.h * w) / (area.w * h))));
   const lengths = rowCounts(count, rows);
@@ -230,7 +246,7 @@ function placePile(ids: readonly string[], zone: Zone): PlacedStamp[] {
 
 /** A single row for the cover: a few stamps gather on the right, more of them fill the width. */
 export function layoutStrip(ids: readonly string[], zone: Rect): PlacedStamp[] {
-  const step = ids.length > 4 ? 0.94 : 1.04;
+  const step = ids.length > 4 ? BY_THE_BORDERS.step[0] : 1.04;
   const w = Math.min(zone.h * ASPECT, zone.w / (1 + (ids.length - 1) * step));
   const h = w / ASPECT;
   const right = zone.x + zone.w - w;
@@ -249,5 +265,9 @@ export function layoutStamps(ids: readonly string[], zone: Zone): PlacedStamp[] 
   if (ids.length === 0) return [];
   // The first ones on top, so that the corner that gets covered is the empty one of the next picture.
   if (ids.length in FEW && (ids.length === 1 || zone.h > zone.w * 0.75)) return placeFew(ids, zone).reverse();
-  return ids.length <= CALM ? placeRows(ids, zone) : placePile(ids, zone);
+  if (ids.length <= CALM) return placeRows(ids, zone, SIDE_BY_SIDE);
+  // As long as the stamps can carry names, none covers the words of another. The rows are as wide as the paper.
+  const reach = zone.bleed * 0.6;
+  const rows = placeRows(ids, { ...zone, x: zone.x - reach, w: zone.w + 2 * reach }, BY_THE_BORDERS);
+  return rows[0]!.w >= NAMED ? rows : placePile(ids, zone);
 }

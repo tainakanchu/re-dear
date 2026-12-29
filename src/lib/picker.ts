@@ -204,8 +204,8 @@ export interface SelectionItem {
   date: string;
   /** An own show's city is as typed and may be empty. */
   city: string;
-  /** Venue, festival name or own title. */
-  place: string;
+  /** Of the tour, the festival or the evening, or an own show's title. */
+  name: string;
   /** Absent for own shows, as is `tour`. */
   region?: Region;
   tour?: Tour;
@@ -217,9 +217,6 @@ export interface SelectionSources {
   showById: ReadonlyMap<string, Show>;
   tourById: ReadonlyMap<string, Tour>;
 }
-
-// These are remembered by their name; a tour stop by its venue.
-const named = ({ category }: Show) => category === "festival" || category === "milestone";
 
 /** Everything selected as one list, oldest first. Ids this build does not know are left out. */
 export function selectionItems(
@@ -235,12 +232,12 @@ export function selectionItems(
         id: show.id,
         date: show.date,
         city: show.city,
-        place: named(show) ? (show.title ?? tour?.title ?? show.venue) : show.venue,
+        name: show.title ?? tour?.title ?? show.venue,
         region: show.region,
         ...(tour && { tour }),
         ...(show.motif !== undefined && { motif: show.motif }),
       };
     });
-  const own = selection.own.map(({ id, date, city, title, motif }): SelectionItem => ({ id, date, city, place: title, motif }));
+  const own = selection.own.map(({ id, date, city, title, motif }): SelectionItem => ({ id, date, city, name: title, motif }));
   return [...listed, ...own].sort((a, b) => a.date.localeCompare(b.date));
 }

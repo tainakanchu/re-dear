@@ -10,8 +10,8 @@ const HASHTAGS = "#甜約翰 #SweetJohn";
 // A space after "#" keeps typed names from becoming hashtags, so the caption never has more than the two above.
 const plain = (line: string) => line.replace(/([#＃])(?=[\p{L}\p{N}_])/gu, "$1 ");
 
-const showLine = ({ date, city, place }: SelectionItem) =>
-  plain([formatDate(date), city, place].filter(Boolean).join(" "));
+const showLine = ({ date, city, name }: SelectionItem) =>
+  plain([formatDate(date), city, name].filter(Boolean).join(" "));
 
 /**
  * A list too long for one line per show

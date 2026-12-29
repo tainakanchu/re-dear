@@ -13,12 +13,13 @@ export const nights = (count: number): StampItem[] =>
     const date = new Date(Date.UTC(2016, 0, 9 + Math.floor((i * 3950) / count))).toISOString().slice(0, 10);
     const night = { id: `night-${i}`, date, city: CITIES[i % CITIES.length]! };
     if (i % 11 === 6) {
-      return { ...night, id: `own-${i}`, date: date.slice(0, [7, 4, 10][Math.floor(i / 11) % 3]), place: "大學迎新演唱會", motif: "street" };
+      return { ...night, id: `own-${i}`, date: date.slice(0, [7, 4, 10][Math.floor(i / 11) % 3]), name: "大學迎新演唱會", motif: "street" };
     }
     if (i % 5 === 3) {
-      return { ...night, place: "貢寮國際海洋音樂祭 2023", tour: { title: "音樂祭", kind: "festival", motif: "fest-stage" } };
+      return { ...night, name: "貢寮國際海洋音樂祭 2023", tour: { title: "音樂祭", kind: "festival", motif: "fest-stage" } };
     }
-    return { ...night, place: "LIVE WAREHOUSE", tour: { title: "A Tour", kind: "oneman", motif: "car" } };
+    const title = "Middle of a Two-way Street";
+    return { ...night, name: title, tour: { title, short: "Two-way Street", kind: "oneman", motif: "car" } };
   }).sort((a, b) => a.date.localeCompare(b.date));
 
 /** Chinese characters are square; Latin letters are taken as wide ones. */

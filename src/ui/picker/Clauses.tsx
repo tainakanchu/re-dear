@@ -1,4 +1,4 @@
-import { clauses } from "./phrases.ts";
+import { clauses } from "../../lib/phrases.ts";
 
 /**
  * Keeps clauses and names on one line for as long as they fit, where browsers would break Chinese

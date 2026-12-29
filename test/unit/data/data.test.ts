@@ -27,6 +27,10 @@ describe("data files", () => {
     expect(tours.filter((tour) => tour.album !== null && !albumById.has(tour.album)).map((tour) => tour.id)).toEqual([]);
   });
 
+  it("shortens names only to make them shorter", () => {
+    expect(tours.filter(({ title, short }) => short !== undefined && short.length >= title.length).map(({ id }) => id)).toEqual([]);
+  });
+
   it("names every city in Chinese", () => {
     expect(shows.filter((show) => !/^\p{Script=Han}+$/u.test(show.city)).map((show) => show.id)).toEqual([]);
   });
