@@ -6,5 +6,9 @@ export default defineConfig({
   base: "./",
   plugins: [react()],
   // The notices of the bundled packages.
-  build: { license: { fileName: "licenses.md" } },
+  build: {
+    license: { fileName: "licenses.md" },
+    // Taiwan still has iPhones that stop at iOS 15.
+    target: ["chrome111", "edge111", "firefox114", "safari15.4", "ios15.4"],
+  },
 });

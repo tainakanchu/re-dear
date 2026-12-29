@@ -24,7 +24,7 @@ export function CoverStamps() {
     <div className="cover-stamps" role="group" aria-labelledby="cover-stamps-label">
       <p id="cover-stamps-label">{text.image.coverStamps}</p>
       <div>
-        {items.toReversed().map((item) => (
+        {[...items].reverse().map((item) => (
           <button
             key={item.id}
             type="button"

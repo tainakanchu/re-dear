@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { SelectionItem } from "../../../src/lib/picker.ts";
 import { buildCaption, CAPTION_LIMIT } from "../../../src/share/caption.ts";
-import { canShareImage, copyText, saveImage, shareImage } from "../../../src/share/image.ts";
+import { canShareImage, copyText, isInsideApp, saveImage, shareImage } from "../../../src/share/image.ts";
 
 const item = (date: string, extra: Partial<SelectionItem> = {}): SelectionItem => ({
   id: date,
@@ -85,6 +85,35 @@ describe("share", () => {
     expect([sent.files?.[0]?.name, sent.files?.[0]?.type]).toEqual(["a.png", "image/png"]);
   });
 
+  it("knows a browser inside an Android app by its lack of sharing", () => {
+    const android = "Mozilla/5.0 (Linux; Android 15; Pixel 9; wv) Line/15.0.0";
+    for (const [navigator, inside] of [
+      [{ userAgent: android }, true],
+      [{ userAgent: android, share: vi.fn() }, false],
+      [{ userAgent: IPHONE }, false],
+      [{ userAgent: MAC }, false],
+    ] as const) {
+      vi.stubGlobal("navigator", navigator);
+      expect(isInsideApp()).toBe(inside);
+    }
+  });
+
+  it("forgives a second tap while the sheet is opening, and only then", async () => {
+    vi.resetModules();
+    const { shareImage } = await import("../../../src/share/image.ts");
+    let now = 10_000;
+    vi.spyOn(performance, "now").mockImplementation(() => now);
+    const busy = () => Promise.reject(Object.assign(new Error("already"), { name: "InvalidStateError" }));
+    const share = vi.fn<() => Promise<void>>().mockImplementationOnce(() => new Promise(() => {})).mockImplementation(busy);
+    vi.stubGlobal("navigator", { share, canShare: () => true });
+    void shareImage(png, "a.png");
+    now += 250;
+    expect(await shareImage(png, "a.png")).toBe("cancelled");
+    now += 4000;
+    expect(await shareImage(png, "a.png")).toBe("failed");
+    vi.mocked(performance.now).mockRestore();
+  });
+
   it("tells a closed sheet from a failure", async () => {
     vi.stubGlobal("navigator", { share: abort, canShare: () => true });
     expect(await shareImage(png, "a.png")).toBe("cancelled");
@@ -94,33 +123,25 @@ describe("share", () => {
 });
 
 describe("save", () => {
-  it("uses the claude.ai download when there is one", async () => {
-    const save = vi.fn(() => Promise.resolve());
-    vi.stubGlobal("window", { claude: { use: () => Promise.resolve({ save }) } });
-    expect(await saveImage(png, "a.png")).toBe("saved");
-    expect(save).toHaveBeenCalledWith({ filename: "a.png", data: png });
-    vi.stubGlobal("window", { claude: { use: () => Promise.resolve({ save: abort }) } });
-    expect(await saveImage(png, "a.png")).toBe("cancelled");
-  });
-
-  it("falls back to a download link", async () => {
+  it("hands the picture to the browser as a download", () => {
     vi.useFakeTimers();
     const revoke = vi.spyOn(URL, "revokeObjectURL");
-    for (const window of [{}, { claude: { use: () => Promise.resolve(null) } }]) {
-      vi.stubGlobal("window", window);
-      const link = stubDownload();
-      expect(await saveImage(png, "a.png")).toBe("download");
-      expect([link.download, link.click.mock.calls.length]).toEqual(["a.png", 1]);
-      expect(link.href).toMatch(/^blob:/);
-    }
+    const link = stubDownload();
+    expect(saveImage(png, "a.png")).toBe("download");
+    expect([link.download, link.click.mock.calls.length]).toEqual(["a.png", 1]);
+    expect(link.href).toMatch(/^blob:/);
     vi.runAllTimers();
-    expect(revoke).toHaveBeenCalledTimes(2);
+    expect(revoke).toHaveBeenCalledTimes(1);
     revoke.mockRestore();
   });
 
-  it("reports a failure", async () => {
-    vi.stubGlobal("window", { claude: { use: () => Promise.reject(new Error("no")) } });
-    expect(await saveImage(png, "a.png")).toBe("failed");
+  it("reports a failure", () => {
+    vi.stubGlobal("document", {
+      createElement: () => {
+        throw new Error("no");
+      },
+    });
+    expect(saveImage(png, "a.png")).toBe("failed");
   });
 });
 

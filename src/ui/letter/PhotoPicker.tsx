@@ -1,8 +1,7 @@
 import { useState, type RefObject } from "react";
 import { text } from "../../text.ts";
 import { useValue } from "../value.ts";
-import { letter, setPhoto } from "./letter.ts";
-import { readPhoto } from "./photo.ts";
+import { choosePhoto, letter, setPhoto } from "./letter.ts";
 
 export function PhotoPicker({ input }: { input: RefObject<HTMLInputElement | null> }) {
   const { photo } = useValue(letter).options;
@@ -11,8 +10,7 @@ export function PhotoPicker({ input }: { input: RefObject<HTMLInputElement | nul
   async function choose(file: File | undefined) {
     if (!file) return;
     try {
-      setPhoto(await readPhoto(file));
-      setFailed(false);
+      if (await choosePhoto(file)) setFailed(false);
     } catch {
       setFailed(true);
     }

@@ -296,8 +296,9 @@ function drawCover(ctx: Context2D, { items, name, photo, coverStampIds }: Letter
   if (photo) ctx.drawImage(blackAndWhite(photo, frame.w, frame.h), frame.x, frame.y);
   else drawPhotoCorners(ctx, frame);
 
-  const chosen = new Set(coverStampIds);
-  const strip = (chosen.size > 0 ? items.filter(({ id }) => chosen.has(id)) : items).slice(-COVER_STAMPS);
+  // As the controls do it: a choice only counts while there are more stamps than fit, and some of it is still on.
+  const chosen = items.filter(({ id }) => coverStampIds?.includes(id));
+  const strip = (items.length > COVER_STAMPS && chosen.length > 0 ? chosen : items).slice(-COVER_STAMPS);
   const placed = layoutStrip(idsOf(strip), { x: LEFT, y: frame.y + frame.h - 170, w: RIGHT - LEFT, h: 310 });
   const signature = setSignature(ctx, name);
   drawSignature(ctx, signature, page.signature);
@@ -325,7 +326,8 @@ export function letterTexts({ items, name, design, siteLabel }: LetterOptions): 
 }
 
 /** Wait for this before the first `renderLetter`; false when a font could not be had in time. */
-export const loadLetterFonts = (options: LetterOptions): Promise<boolean> => ensureFonts(letterTexts(options));
+export const loadLetterFonts = (options: LetterOptions, timeout?: number): Promise<boolean> =>
+  ensureFonts(letterTexts(options), timeout);
 
 const WRITE = { stamps: drawStampLetter, letter: drawWrittenLetter, cover: drawCover } as const;
 

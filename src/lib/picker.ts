@@ -1,26 +1,12 @@
 import type { Album, OwnShow, Region, Show, Tour } from "../../shared/types.ts";
 import { text } from "../text.ts";
-import { createOwnShowMatcher, createShowMatcher, type SearchSources } from "./search.ts";
+import { ABROAD_AREAS, createOwnShowMatcher, createShowMatcher, type SearchSources } from "./search.ts";
 
 /** The two ways into the list: shows in Taiwan, and shows outside Taiwan. */
 export const DOORS = ["tw", "abroad"] as const;
 export type Door = (typeof DOORS)[number];
 
 const { areas, otherCities } = text.picker;
-
-/** Area of a show outside Taiwan; the order settles ties. */
-const ABROAD_AREAS: Record<Exclude<Region, "TW">, string> = {
-  JP: areas.JP,
-  HK: areas.HK,
-  CN: areas.CN,
-  TH: areas.SEA,
-  MY: areas.SEA,
-  SG: areas.SEA,
-  KR: areas.KR,
-  MO: areas.MO,
-  ONLINE: areas.ONLINE,
-  OTHER: areas.OTHER,
-};
 
 /** A Taiwan city with fewer shows than this has no chip of its own. */
 const CITY_CHIP_MIN = 3;
@@ -126,7 +112,7 @@ export function eraStart(album: string | null, albumById: ReadonlyMap<string, Al
 /** People jump to a year, so a tour is listed again in every calendar year it touches. */
 function groupByYear(shows: readonly Show[], tourById: ReadonlyMap<string, Tour>): YearGroup[] {
   const years = new Map<number, YearGroup>();
-  for (const show of shows.toSorted(byDate)) {
+  for (const show of [...shows].sort(byDate)) {
     const year = Number(show.date.slice(0, 4));
     const group = years.get(year) ?? { year, tours: [], festivals: [] };
     years.set(year, group);
@@ -160,7 +146,7 @@ export function buildPicker(
   const inArea = spanning ? () => true : areaMatcher(sources.shows, filters.door, filters.area);
   const start = spanning ? null : eraStart(era, sources.albumById);
   // The current door comes first.
-  const doors = spanning ? DOORS.toSorted((door) => (door === filters.door ? -1 : 1)) : [filters.door];
+  const doors = spanning ? [...DOORS].sort((door) => (door === filters.door ? -1 : 1)) : [filters.door];
 
   let earlier = 0;
   let matches = 0;

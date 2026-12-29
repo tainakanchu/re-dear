@@ -48,7 +48,8 @@ export function Tools({ filters, spanning, onFilter }: ToolsProps) {
 }
 
 function Search({ query, onSearch }: { query: string; onSearch: (query: string) => void }) {
-  // Half-typed Zhuyin or Pinyin would match nothing, so the search waits for the characters.
+  // Half-typed Zhuyin would match nothing, so the search waits for the characters. Not for plain Latin letters:
+  // Android keyboards compose every word, and the list has to follow as it is typed.
   const [composing, setComposing] = useState<string | null>(null);
 
   function settle(value: string) {
@@ -68,13 +69,16 @@ function Search({ query, onSearch }: { query: string; onSearch: (query: string) 
         enterKeyHint="search"
         onChange={(event) => {
           const { value } = event.target;
-          if ((event.nativeEvent as InputEvent).isComposing) setComposing(value);
+          const { isComposing, data } = event.nativeEvent as InputEvent;
+          if (isComposing && /[^\x20-\x7e]/.test(data ?? value)) setComposing(value);
           else settle(value);
         }}
         onCompositionEnd={(event) => settle(event.currentTarget.value)}
         onKeyDown={(event) => {
           // The results are there already; Enter only puts the keyboard of a phone away.
-          if (event.key === "Enter" && !event.nativeEvent.isComposing) event.currentTarget.blur();
+          // Safari sends the Enter that confirms a composed word after the composition, marked only by its code.
+          const confirming = event.nativeEvent.isComposing || event.keyCode === 229;
+          if (event.key === "Enter" && !confirming) event.currentTarget.blur();
         }}
       />
       {(composing ?? query) !== "" && (

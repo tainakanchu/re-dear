@@ -1,8 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PlacedStamp } from "../../art/layout.ts";
 import { imageSize, loadLetterFonts, renderLetter, type LetterOptions } from "../../art/letter.ts";
-import { useValue } from "../value.ts";
-import { letter } from "./letter.ts";
+import { LATE_MS } from "./letter.ts";
 
 interface PreviewProps {
   options: LetterOptions;
@@ -13,14 +12,17 @@ interface PreviewProps {
 
 /** A letter on the page, drawn by the same code as the picture that is sent. */
 export function Preview({ options, label, onDrawn }: PreviewProps) {
-  const { fonts } = useValue(letter);
+  const [settled, setSettled] = useState<LetterOptions>();
   const canvas = useRef<HTMLCanvasElement>(null);
   const { width, height } = imageSize(options.size);
 
   useEffect(() => {
-    // Drawn at once in whatever is there; `fonts` changes and draws it again when these arrive.
-    void loadLetterFonts(options);
+    // Drawn at once in whatever is there, and again when its fonts have come. Safari never fires loadingdone.
+    let current = true;
+    void loadLetterFonts(options, LATE_MS).then(() => current && setSettled(options));
+    return () => void (current = false);
   }, [options]);
+  const withFonts = settled === options;
 
   useEffect(() => {
     const element = canvas.current;
@@ -50,7 +52,7 @@ export function Preview({ options, label, onDrawn }: PreviewProps) {
       view.disconnect();
       size.disconnect();
     };
-  }, [options, fonts, width, height, onDrawn]);
+  }, [options, withFonts, width, height, onDrawn]);
 
   return (
     <canvas

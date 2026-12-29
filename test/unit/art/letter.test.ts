@@ -114,6 +114,9 @@ describe("renderLetter", () => {
     expect(shown([])).toEqual(ids.slice(-COVER_STAMPS));
     expect(shown([ids[7]!, ids[2]!])).toEqual([ids[2], ids[7]]);
     expect(shown(ids)).toHaveLength(COVER_STAMPS);
+    // One chosen stamp that is still there is a choice; none of them left is no choice.
+    expect(shown(["gone", ids[0]!])).toEqual([ids[0]]);
+    expect(shown(["gone"])).toEqual(ids.slice(-COVER_STAMPS));
   });
 
   it("invites to choose a photo only while there is none", () => {

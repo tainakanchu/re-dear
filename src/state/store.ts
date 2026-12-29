@@ -149,15 +149,15 @@ export function createStore({ storage, isShow }: StoreOptions): Store {
       if (index >= 0) {
         setMany([id], false);
         return () => {
-          if (!isOn(id)) update({ shows: state.shows.toSpliced(index, 0, id) });
+          if (!isOn(id)) update({ shows: [...state.shows.slice(0, index), id, ...state.shows.slice(index)] });
         };
       }
       const ownIndex = state.own.findIndex((show) => show.id === id);
       const removed = state.own[ownIndex];
       if (!removed) return null;
-      update({ own: state.own.toSpliced(ownIndex, 1) });
+      update({ own: state.own.filter((show) => show !== removed) });
       return () => {
-        if (!state.own.some((show) => show.id === id)) update({ own: state.own.toSpliced(ownIndex, 0, removed) });
+        if (!state.own.some((show) => show.id === id)) update({ own: [...state.own.slice(0, ownIndex), removed, ...state.own.slice(ownIndex)] });
       };
     },
     addOwn(input) {
@@ -186,7 +186,8 @@ export function createStore({ storage, isShow }: StoreOptions): Store {
         filters: NO_FILTERS,
       });
     },
-    setName: (name) => update({ name: truncate(name, LIMITS.name) }),
+    // Not cut here: symbols still being composed count for more than the characters they become.
+    setName: (name) => update({ name }),
     setEra: (era) => update({ era }),
     toggleFestivalYear(year) {
       const open = state.openFestivals;

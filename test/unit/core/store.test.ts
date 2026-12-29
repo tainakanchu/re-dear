@@ -22,9 +22,10 @@ describe("store", () => {
     store.setSize("feed");
     store.setFilters({ query: "tai" });
     const reopened = open(storage).getState();
-    expect(reopened).toEqual({ ...store.getState(), filters: { query: "", door: "tw", area: null, onlySelected: false } });
+    expect(reopened).toEqual({ ...store.getState(), name: "甜".repeat(20), filters: { query: "", door: "tw", area: null, onlySelected: false } });
     expect([reopened.shows, reopened.design, reopened.size]).toEqual([["b", "a"], "letter", "feed"]);
-    expect(reopened.name).toHaveLength(20);
+    // Cut when read back, not while it is typed: symbols still being composed take more room.
+    expect([store.getState().name.length, reopened.name.length]).toEqual([30, 20]);
     store.toggle("b");
     expect(store.getState().shows).toEqual(["a"]);
   });

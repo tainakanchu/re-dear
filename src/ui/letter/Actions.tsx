@@ -1,20 +1,24 @@
-import type { ReactNode } from "react";
-import type { SaveResult, ShareResult } from "../../share/image.ts";
+import { useEffect, useRef, type ReactNode } from "react";
+import { canShareImage, isAppleMobile, isInsideApp, isPhone, type SaveResult, type ShareResult } from "../../share/image.ts";
 import { text } from "../../text.ts";
 import { useValue } from "../value.ts";
 import { captionOf, copyCaption, letter, save, share, type Letter } from "./letter.ts";
 
 const { image } = text;
 
+const saveFirst = isInsideApp() ? text.cover.insideApp : image.saveFirst;
+
 const shareNotes: Partial<Record<ShareResult, string>> = {
-  "save-first": image.saveFirst,
+  "save-first": saveFirst,
   "open-on-phone": image.openOnPhone,
   failed: image.shareFailed,
 };
 
+/** What the button is good for in this browser, before anybody has pressed it. */
+const promise = !isPhone() ? image.openOnPhone : canShareImage() ? image.shareWhere : saveFirst;
+
 const saveNotes: Partial<Record<SaveResult, string>> = {
-  saved: image.saved,
-  download: image.downloadStarted,
+  download: isInsideApp() ? image.downloadStartedInApp : isAppleMobile() ? image.downloadStartedApple : image.downloadStarted,
   failed: image.saveFailed,
 };
 
@@ -23,7 +27,7 @@ function shareLine({ missing, failed, slow, shared }: Letter): string {
   if (missing === "photo") return image.photoNeeded;
   if (failed) return image.renderFailed;
   if (slow) return image.rendering;
-  return (shared && shareNotes[shared]) ?? image.shareWhere;
+  return (shared && shareNotes[shared]) ?? promise;
 }
 
 function copyLine({ saved, copied }: Letter): string | undefined {
@@ -34,7 +38,12 @@ function copyLine({ saved, copied }: Letter): string | undefined {
 /** `notice` stands right above the share button, which it must never cover. */
 export function Actions({ notice }: { notice?: ReactNode }) {
   const current = useValue(letter);
-  const { options, missing, png, slow, copied } = current;
+  const { options, missing, png, slow, shared, copied } = current;
+  const more = useRef<HTMLDivElement>(null);
+  // "Save the picture first" must not leave the save button below the edge of the sheet. A second tap counts too.
+  useEffect(() => {
+    if (shared && shareNotes[shared]) more.current?.scrollIntoView({ block: "nearest" });
+  }, [current, shared]);
   // A moment of waiting is not worth a flicker on every tap.
   const waiting = slow || missing !== null;
   return (
@@ -52,7 +61,7 @@ export function Actions({ notice }: { notice?: ReactNode }) {
         </button>
         <p role="status">{shareLine(current)}</p>
       </div>
-      <div className="more">
+      <div className="more" ref={more}>
         <button
           type="button"
           className="text-button"

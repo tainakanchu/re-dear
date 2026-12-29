@@ -1,6 +1,7 @@
 import { useMemo, type CSSProperties } from "react";
 import { shows } from "../../shared/data.ts";
 import { imageSize } from "../art/letter.ts";
+import { isInsideApp } from "../share/image.ts";
 import { text } from "../text.ts";
 import { letter } from "./letter/letter.ts";
 import { Preview } from "./letter/Preview.tsx";
@@ -10,7 +11,7 @@ import { useValue } from "./value.ts";
 const { cover } = text;
 
 /** Each sentence starts on a line of its own; the breakup letter is not torn apart at the end of one. */
-const intro = cover.intro.replace("分手信", "分\u2060手\u2060信").split(/(?<=。)/);
+const intro = cover.intro.replace("分手信", "分\u2060手\u2060信").match(/[^。]+。?/g);
 
 /** Three stamps for the letter shown before anything is chosen; the drawings that go best together come first. */
 const sample = ["envelope", "road", "rabbit", "lips", "car", "cloud"]
@@ -43,11 +44,16 @@ export function Cover() {
           <span className="cover-subtitle">{cover.subtitle}</span>
         </h1>
         <p className="cover-intro">
-          {intro.map((sentence) => (
+          {intro?.map((sentence) => (
             <span key={sentence}>{sentence}</span>
           ))}
         </p>
         <p className="cover-how">{cover.how}</p>
+        {isInsideApp() && (
+          <p className="problem">
+            {cover.insideApp} {/ Line\//.test(navigator.userAgent) && <a href="?openExternalBrowser=1">{cover.leaveApp}</a>}
+          </p>
+        )}
         <a className="button" href="#picker">
           {cover.start}
         </a>

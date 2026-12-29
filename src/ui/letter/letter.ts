@@ -12,6 +12,7 @@ import {
 } from "../../share/image.ts";
 import { store } from "../../state/index.ts";
 import { createValue } from "../value.ts";
+import { readPhoto } from "./photo.ts";
 
 export type Options = LetterOptions & { items: readonly SelectionItem[] };
 
@@ -24,8 +25,6 @@ export interface Letter {
   /** Making it takes long enough to be worth a word. */
   slow: boolean;
   failed: boolean;
-  /** Goes up when web fonts arrive: what was drawn before has to be drawn again. */
-  fonts: number;
   /** How the last attempts to send this letter went. */
   shared: ShareResult | null;
   saved: SaveResult | null;
@@ -35,13 +34,17 @@ export interface Letter {
 // Long enough for a run of taps to end in one picture.
 const SETTLE_MS = 600;
 const SLOW_MS = 800;
+/** After this long a picture in substitute fonts is better than none. */
+const PATIENCE_MS = 8000;
+/** Fonts that take longer are still worth drawing again. */
+export const LATE_MS = 600_000;
 
 const siteLabel = (import.meta.env.VITE_SITE_URL ?? "").replace(/^https?:\/\//, "").replace(/\/$/, "");
 
 let photo: ImageBitmap | undefined;
 let coverStampIds: readonly string[] | undefined;
 
-function read(fonts: number): Letter {
+function read(): Letter {
   const { shows, own, name, design, size } = store.getState();
   const items = selectionItems({ shows, own }, { showById, tourById });
   return {
@@ -50,7 +53,6 @@ function read(fonts: number): Letter {
     png: null,
     slow: false,
     failed: false,
-    fonts,
     shared: null,
     saved: null,
     copied: null,
@@ -58,7 +60,7 @@ function read(fonts: number): Letter {
 }
 
 /** The letter as it stands, with the picture of it that is kept ready to send. */
-export const letter = createValue<Letter>(read(0));
+export const letter = createValue<Letter>(read());
 
 /** Leaves the letter alone when it has changed since `options`. */
 function report(options: Options, news: Partial<Letter>): void {
@@ -67,15 +69,19 @@ function report(options: Options, news: Partial<Letter>): void {
 }
 
 let settling: ReturnType<typeof setTimeout> | undefined;
-/** The last picture was drawn before all of its fonts were there. */
-let inSubstitutes = false;
+/** The last picture could not wait for its fonts: whatever stalls must not hold up every change for as long again. */
+let stalled = false;
 // One for all pictures: some phones are slow to give the memory of a canvas back.
 const canvas = document.createElement("canvas");
 
 async function make(options: Options): Promise<void> {
+  const fonts = loadLetterFonts(options, LATE_MS);
+  const patience = new Promise<true>((resolve) => setTimeout(resolve, stalled ? 1500 : PATIENCE_MS, true));
   const dawdling = setTimeout(() => report(options, { slow: true }), SLOW_MS);
+  let late = false;
   try {
-    inSubstitutes = !(await loadLetterFonts(options));
+    late = stalled = await Promise.race([fonts.then(() => false), patience]);
+    if (letter.get().options !== options) return;
     Object.assign(canvas, imageSize(options.size));
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("No canvas");
@@ -87,18 +93,40 @@ async function make(options: Options): Promise<void> {
   } finally {
     clearTimeout(dawdling);
   }
+  if (!late) return;
+  await fonts;
+  if (letter.get().options === options) refresh();
 }
 
 function refresh(): void {
-  const next = read(letter.get().fonts);
+  const next = read();
   letter.set(next);
   clearTimeout(settling);
   if (!next.missing) settling = setTimeout(() => void make(next.options), SETTLE_MS);
 }
 
+/** Counts the choices: a large photo can finish after the one chosen next, or after it was taken away. */
+let choice = 0;
+
 export function setPhoto(next: ImageBitmap | undefined): void {
+  choice++;
   photo = next;
   refresh();
+}
+
+/** False when a later choice has overtaken this one. Rejects when the file is no picture. */
+export async function choosePhoto(file: Blob): Promise<boolean> {
+  const mine = ++choice;
+  const next = await readPhoto(file).catch((error: unknown) => {
+    if (mine !== choice) return null;
+    throw error;
+  });
+  if (mine !== choice) {
+    next?.close();
+    return false;
+  }
+  if (next) setPhoto(next);
+  return true;
 }
 
 export function setCoverStamps(ids: readonly string[]): void {
@@ -120,9 +148,9 @@ export async function share(): Promise<ShareResult | null> {
   return shared;
 }
 
-export async function save(): Promise<void> {
+export function save(): void {
   const { options, png } = letter.get();
-  if (png) report(options, { saved: await saveImage(png, filename(options)), copied: null });
+  if (png) report(options, { saved: saveImage(png, filename(options)), copied: null });
 }
 
 export const captionOf = ({ items }: Options): string => buildCaption(items);
@@ -138,12 +166,6 @@ store.subscribe(() => {
   const changed = (["shows", "own", "name", "design", "size"] as const).some((key) => state[key] !== seen[key]);
   seen = state;
   if (changed) refresh();
-});
-
-document.fonts.addEventListener("loadingdone", ({ fontfaces }) => {
-  if (fontfaces.length === 0) return;
-  letter.set({ ...letter.get(), fonts: letter.get().fonts + 1 });
-  if (inSubstitutes) refresh();
 });
 
 refresh();

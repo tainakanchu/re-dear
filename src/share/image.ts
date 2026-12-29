@@ -5,17 +5,12 @@
 export type ShareResult = "shared" | "cancelled" | "save-first" | "open-on-phone" | "failed";
 
 /**
- * "saved": the host confirmed it. "download": handed to the browser, which does not report back,
- * and some in-app browsers ignore it, so keep the long-press hint in view.
+ * "download": handed to the browser, which does not report back, and some in-app browsers ignore it,
+ * so keep the long-press hint in view.
  */
-export type SaveResult = "saved" | "download" | "cancelled" | "failed";
+export type SaveResult = "download" | "failed";
 
 export type CopyResult = "copied" | "failed";
-
-/** What a claude.ai artifact offers, where plain download links are blocked. */
-interface ClaudeHost {
-  use(name: "downloads"): Promise<{ save(file: { filename: string; data: Blob }): Promise<unknown> } | null>;
-}
 
 // Long enough for a slow browser to have read the file.
 const REVOKE_AFTER_MS = 60_000;
@@ -29,9 +24,16 @@ function canShare(data: ShareData): boolean {
 }
 
 // iPadOS calls itself a Mac; a Mac has no touch points.
-const isPhone = () =>
-  /Android|iPhone|iPad|iPod/.test(navigator.userAgent) ||
+export const isAppleMobile = () =>
+  /iPhone|iPad|iPod/.test(navigator.userAgent) ||
   (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
+
+export const isPhone = () => /Android/.test(navigator.userAgent) || isAppleMobile();
+
+/** A browser built into another Android app: it has no Web Share, unlike every real one, and cannot save pictures either. */
+export const isInsideApp = () => /Android/.test(navigator.userAgent) && typeof navigator.share !== "function";
+
+let lastShare = -Infinity;
 
 export function canShareImage(): boolean {
   return canShare({ files: [pngFile(new Blob(["x"]), "x.png")] });
@@ -44,11 +46,15 @@ export function canShareImage(): boolean {
 export async function shareImage(blob: Blob, filename: string): Promise<ShareResult> {
   const data = { files: [pngFile(blob, filename)] };
   if (!canShare(data)) return isPhone() ? "save-first" : "open-on-phone";
+  const doubleTap = performance.now() - lastShare < 3000;
+  if (!doubleTap) lastShare = performance.now();
   try {
     await navigator.share(data);
     return "shared";
   } catch (error) {
-    return isAbort(error) ? "cancelled" : "failed";
+    // Safari refuses a second tap while its share sheet is opening. Refused later, the sheet is stuck: say so.
+    const opening = doubleTap && error instanceof Error && error.name === "InvalidStateError";
+    return isAbort(error) || opening ? "cancelled" : "failed";
   }
 }
 
@@ -63,18 +69,12 @@ function download(blob: Blob, filename: string): void {
   setTimeout(() => URL.revokeObjectURL(url), REVOKE_AFTER_MS);
 }
 
-export async function saveImage(blob: Blob, filename: string): Promise<SaveResult> {
+export function saveImage(blob: Blob, filename: string): SaveResult {
   try {
-    const { claude } = window as Window & { claude?: ClaudeHost };
-    const downloads = await claude?.use("downloads");
-    if (downloads) {
-      await downloads.save({ filename, data: blob });
-      return "saved";
-    }
     download(blob, filename);
     return "download";
-  } catch (error) {
-    return isAbort(error) ? "cancelled" : "failed";
+  } catch {
+    return "failed";
   }
 }
 

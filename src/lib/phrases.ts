@@ -1,13 +1,32 @@
 /** Where a line of Chinese, Japanese or English may end without tearing apart what belongs together. */
 
 /**
- * The ends of clauses: after punctuation, before a bracket, and at a space next to a Chinese character
- * unless it is inside brackets or follows a number, as in 6.5 屆.
+ * The clauses of a line, with the space between two of them, or undefined for none, in every second place.
+ * A clause ends after punctuation, before a bracket, and at a space next to a Chinese character unless it is
+ * inside brackets or follows a number, as in 6.5 屆. Without lookbehind, which iOS has only had since 16.4.
  */
-const CLAUSE = /(?<=[，、：》])(?=.)|(?=（)|( )(?:(?<!\d )(?=\p{Script=Han})|(?<=\p{Script=Han} ))(?![^（]*）)/u;
-
-/** The clauses of a line, with the space between two of them, or undefined for none, in every second place. */
-export const clauses = (line: string): (string | undefined)[] => line.split(CLAUSE);
+export function clauses(line: string): (string | undefined)[] {
+  const out: (string | undefined)[] = [];
+  let start = 0;
+  const cut = (end: number, space?: string) => {
+    out.push(line.slice(start, end), space);
+    start = end + (space?.length ?? 0);
+  };
+  for (const { 0: mark, index } of line.matchAll(/[，、：》（ ]/g)) {
+    if (mark === " ") {
+      // Right after punctuation the clause has ended already, and the space begins the next one.
+      if (/[，、：》]$/.test(line.slice(0, index))) continue;
+      const before = line.slice(0, index);
+      const after = line.slice(index + 1);
+      const chinese = /\p{Script=Han}$/u.test(before) || (/^\p{Script=Han}/u.test(after) && !/\d$/.test(before));
+      if (chinese && !/^[^（]*）/.test(after)) cut(index, mark);
+    } else if (mark === "（") {
+      if (index > start) cut(index);
+    } else if (index + 1 < line.length && line[index + 1] !== "\n") cut(index + 1);
+  }
+  out.push(line.slice(start));
+  return out;
+}
 
 // A line must not begin with these, nor end with those. Japanese adds its small and repeating letters.
 const CLOSING = /^[，。、；：！？）」』〉》】…,.;:!?)\]・ー々ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶ]/u;
@@ -58,7 +77,7 @@ function breaks(text: string): Map<number, number> {
     if (present !== undefined && present > cost) costs.set(index, cost);
   };
   for (const index of wordEnds(text)) improve(index, LOSS.word);
-  for (const { index } of text.matchAll(/(?<=[的の])./gsu)) improve(index, LOSS.phrase);
+  for (const { index } of text.matchAll(/[的の]/g)) improve(index + 1, LOSS.phrase);
   for (const { index } of text.matchAll(/[跟與]/gu)) improve(index, LOSS.phrase);
   for (const { index, 0: word } of text.matchAll(GATHERING)) {
     improve(index, LOSS.phrase);

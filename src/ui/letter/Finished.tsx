@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { imageSize } from "../../art/letter.ts";
 import { text } from "../../text.ts";
 import { useValue } from "../value.ts";
@@ -9,8 +9,15 @@ import { letter } from "./letter.ts";
  * only way to keep it. A data address, because those apps often cannot read blob addresses.
  */
 export function Finished() {
-  const { png, missing, options } = useValue(letter);
+  const current = useValue(letter);
+  const { png, missing, options, saved } = current;
   const [src, setSrc] = useState<string>();
+  const figure = useRef<HTMLElement>(null);
+
+  // Where a download is ignored, the long press is the only way left, so the picture comes into sight.
+  useEffect(() => {
+    if (saved) figure.current?.scrollIntoView({ block: "nearest" });
+  }, [current, saved]);
 
   useEffect(() => {
     if (!png) return;
@@ -22,7 +29,7 @@ export function Finished() {
 
   if (missing || !src) return null;
   return (
-    <figure className="finished" data-old={png === null}>
+    <figure ref={figure} className="finished" data-old={png === null}>
       <figcaption>{text.image.longPress}</figcaption>
       <img src={src} alt={text.image.previewAlt} {...imageSize(options.size)} />
     </figure>

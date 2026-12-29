@@ -63,7 +63,8 @@ function fontStylesheet(): Promise<void> {
   return stylesheet;
 }
 
-const firstFamily = ({ family }: Font): string => family.split(",", 1).join();
+/** The first or the second family of a font by itself. */
+const only = (font: Font, choice: 0 | 1): Font => ({ ...font, family: font.family.split(", ")[choice] ?? font.family });
 
 /** Whether the first family of a font lacks a character, as far as it has been asked. */
 const lacks = new Map<string, boolean>();
@@ -73,7 +74,7 @@ const lacks = new Map<string, boolean>();
  * family is loaded: stylesheets also announce characters that are not in the files.
  */
 function lacking(font: Font, text: string): string {
-  const first = firstFamily(font);
+  const first = only(font, 0).family;
   const chars = [...new Set(text.replace(/\s/gu, ""))];
   const unknown = chars.filter((char) => !lacks.has(first + char));
   const ctx = unknown.length > 0 ? document.createElement("canvas").getContext("2d") : null;
@@ -91,12 +92,22 @@ function lacking(font: Font, text: string): string {
   return chars.filter((char) => lacks.get(first + char)).join("");
 }
 
-/** Loads a text in the first family of its font, and in the others only what that one lacks. */
+/** The load of a text is over as soon as one of its files fails; the other characters are still worth waiting for. */
+async function loadFamily(font: Font, text: string): Promise<boolean> {
+  const css = cssFont(font, 40);
+  try {
+    return (await document.fonts.load(css, text)).length > 0;
+  } catch {
+    await Promise.allSettled([...new Set(text)].map((char) => document.fonts.load(css, char)));
+    return false;
+  }
+}
+
+/** Loads a text in the first family of its font, and in the second only what that one lacks. */
 async function load(font: Font, text: string): Promise<boolean> {
-  const faces = await document.fonts.load(cssFont({ ...font, family: firstFamily(font) }, 40), text);
+  const known = await loadFamily(only(font, 0), text);
   const rest = lacking(font, text);
-  if (rest !== "") await document.fonts.load(cssFont(font, 40), rest);
-  return faces.length > 0;
+  return (rest === "" || (await loadFamily(only(font, 1), rest))) && known;
 }
 
 /**

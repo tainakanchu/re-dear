@@ -1,4 +1,21 @@
-import type { OwnShow, Show, Tour } from "../../shared/types.ts";
+import type { OwnShow, Region, Show, Tour } from "../../shared/types.ts";
+import { text } from "../text.ts";
+
+const { areas } = text.picker;
+
+/** Area of a show outside Taiwan; the order settles ties between the chips. */
+export const ABROAD_AREAS: Record<Exclude<Region, "TW">, string> = {
+  JP: areas.JP,
+  HK: areas.HK,
+  CN: areas.CN,
+  TH: areas.SEA,
+  MY: areas.SEA,
+  SG: areas.SEA,
+  KR: areas.KR,
+  MO: areas.MO,
+  ONLINE: areas.ONLINE,
+  OTHER: areas.OTHER,
+};
 
 /** Each group folds to its first character, so Traditional and Simplified forms find each other. */
 const VARIANTS = [
@@ -63,21 +80,44 @@ export interface SearchSources {
   tourById: ReadonlyMap<string, Tour>;
 }
 
+/** Numbers and Latin words are not cut apart: 2031 is not 20 and 31. */
+const WHOLE = /^(?:\d\d|[a-z][a-z])$/;
+
+/**
+ * Chinese is typed without spaces, so a word also fits when it can be cut into pieces of two characters
+ * or more that each fit: 2023高雄, 台中浮現祭.
+ */
+function fitsInPieces(word: string, fits: (piece: string) => boolean): boolean {
+  const chars = [...word];
+  // Whether the word from here to its end can be had in pieces; each start is tried once.
+  const from: boolean[] = [];
+  from[chars.length] = true;
+  for (let start = chars.length - 2; start >= 0; start--) {
+    for (let end = chars.length; end >= start + 2 && !from[start]; end--) {
+      if (!from[end] || WHOLE.test(chars.slice(end - 1, end + 1).join(""))) continue;
+      from[start] = fits(chars.slice(start, end).join(""));
+    }
+  }
+  return from[0] === true;
+}
+
 /**
  * Every space-separated word of the query has to match, either as text or as a date.
  * The fields are only asked for when there is something to match.
  */
 function createMatcher(query: string): (date: string, fields: () => (string | undefined)[]) => boolean {
-  const tokens = normalizeSearch(query)
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((token) => ({ token, date: parseDate(token) }));
-  if (tokens.length === 0) return () => true;
+  const words = normalizeSearch(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return () => true;
 
   return (showDate, fields) => {
-    // Newline keeps a word from matching across two fields.
-    const haystack = normalizeSearch(fields().join("\n"));
-    return tokens.every(({ token, date }) => haystack.includes(token) || (date !== null && dateMatches(date, showDate)));
+    // Newline keeps a word from matching across two fields; without its spaces, "In Mind" is found as inmind.
+    const spaced = normalizeSearch(fields().join("\n"));
+    const haystack = `${spaced}\n${spaced.replace(/ /g, "")}`;
+    const fits = (piece: string) => {
+      const date = parseDate(piece);
+      return haystack.includes(piece) || (date !== null && dateMatches(date, showDate));
+    };
+    return words.every((word) => fits(word) || fitsInPieces(word, fits));
   };
 }
 
@@ -88,6 +128,7 @@ export function createShowMatcher(query: string, sources: SearchSources): (show:
       const tour = sources.tourById.get(show.tour);
       return [
         show.city,
+        show.region === "TW" ? undefined : ABROAD_AREAS[show.region],
         show.venue,
         show.title,
         tour?.title,

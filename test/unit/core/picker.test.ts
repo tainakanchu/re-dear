@@ -158,3 +158,34 @@ describe("own shows", () => {
     expect(items[0]?.motif).toBe("fest-sea");
   });
 });
+
+describe("search without spaces", () => {
+  const listed = [
+    show("2023-02-19", "spring", "高雄"),
+    show("2019-03-02", "fest", "台中", { category: "festival", title: "浮現祭 2019", id: "float" }),
+    show("2024-12-08", "spring", "台北", { venue: "Legacy Taipei", title: "In Mind Tour" }),
+    show("2025-05-05", "spring", "東京", { region: "JP" }),
+  ];
+  const found = (query: string) =>
+    listed.filter(createShowMatcher(query, { tourById })).map(({ city }) => city);
+
+  it.each([
+    ["2023高雄", "高雄"],
+    ["高雄2023", "高雄"],
+    ["2023年高雄", "高雄"],
+    ["台中浮現祭", "台中"],
+    ["浮現祭2019", "台中"],
+    ["台北legacy", "台北"],
+    ["legacy台北", "台北"],
+    ["12月台北", "台北"],
+    ["inmind", "台北"],
+    ["inmindtour", "台北"],
+    ["日本", "東京"],
+  ])("finds %s", (query, city) => expect(found(query)).toEqual([city]));
+
+  it("does not cut numbers or Latin words apart, however long the query", () => {
+    expect(found("2031")).toEqual([]);
+    expect(found("lega taipei高雄")).toEqual([]);
+    expect(found(`${"高雄".repeat(40)}無`)).toEqual([]);
+  });
+});

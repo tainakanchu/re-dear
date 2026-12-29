@@ -61,9 +61,12 @@ const slot: PathShape = {
   dash: [3.2, 3],
 };
 
-/** 貢寮國際海洋音樂祭 2023 → 貢寮國際海洋音樂祭: the year is on the stamp already. */
+/**
+ * 貢寮國際海洋音樂祭 2023 → 貢寮國際海洋音樂祭: the year is on the stamp already. Only a year that stands by itself
+ * goes: 2019年校慶 is a name.
+ */
 export const withoutYear = (name: string): string =>
-  name.replace(/[\s(（]*\b20\d\d\b[)）\s]*/gu, " ").trim() || name;
+  name.replace(/(?:^|[\s(（]+)20\d\d(?=$|[\s)）])[)）\s]*/gu, " ").trim() || name;
 
 /** What follows the year of a date: 5.4, or 5月 when the visitor only remembers the month, or nothing. */
 export function monthDay(date: string): string {

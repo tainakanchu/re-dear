@@ -173,6 +173,14 @@ label {
   font-weight: 700;
 }
 
+.problem a {
+  color: inherit;
+}
+
+.cover .problem {
+  margin-top: 8px;
+}
+
 .field-label {
   display: block;
   margin-bottom: 4px;

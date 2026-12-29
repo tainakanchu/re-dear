@@ -47,9 +47,9 @@ describe("ensureFonts", () => {
     const typed = new Map<Font, string>([[fonts.hand, "粂田　桜 桜"], [fonts.bold, "桜の夜"]]);
     expect(await ensureFonts(typed)).toBe(true);
     expect(asked().sort()).toEqual([
-      "400 | Iansui + Klee One | 粂桜",
       "400 | Iansui | 粂田　桜 桜",
-      "700 | Noto Serif TC + Noto Serif JP | 桜",
+      "400 | Klee One | 粂桜",
+      "700 | Noto Serif JP | 桜",
       "700 | Noto Serif TC | 桜の夜",
     ]);
     // Every change of the letter comes through here: no character is measured again.
