@@ -69,13 +69,6 @@ export interface OwnShow {
   motif: OwnMotif;
 }
 
-export interface Selection {
-  name: string;
-  /** Ids from the list. */
-  shows: string[];
-  own: OwnShow[];
-}
-
 export type ImageDesign = "stamps" | "letter" | "cover";
 export type ImageSize = "story" | "feed";
 /** How many shows are on the image of somebody who has been to more than five. */
