@@ -87,9 +87,10 @@ function Player({ video, still, begun, onBegin }: PlayerProps) {
   useEffect(() => {
     const element = player.current;
     if (!element) return;
-    // A browser may refuse to start it, to save power for instance.
+    // A browser may refuse to start it, to save power for instance. Firefox before version 132 does not tell when the
+    // first picture is there.
     if (calm) onBegin();
-    else element.play().then(() => element.requestVideoFrameCallback(onBegin), onBegin);
+    else element.play().then(() => element.requestVideoFrameCallback?.(onBegin) ?? onBegin(), onBegin);
     return () => {
       // Without a file it lets go of what it has decoded.
       element.removeAttribute("src");

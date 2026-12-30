@@ -26,7 +26,8 @@ export function ByHand({ children }: { children: string }) {
     canvas.width = Math.round(canvas.clientWidth * scale);
     canvas.height = Math.round(canvas.clientHeight * scale);
     ctx.font = getComputedStyle(text).font;
-    const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = ctx.measureText(children);
+    // Firefox before version 116 does not tell them; these are the ones of this hand.
+    const { fontBoundingBoxAscent: up = size * 0.935, fontBoundingBoxDescent: down = size * 0.392 } = ctx.measureText(children);
     const y = (text.offsetHeight - up - down) / 2 + up;
     const writing = createWriting({ text: children, font: fonts.latinHand, size, x: 0, y }, scale);
     let begin: number | undefined;

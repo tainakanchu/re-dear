@@ -54,8 +54,8 @@ const printed = new Set<string>();
  * so none of them carries a drawing of its own.
  */
 export async function printPlaces(motifs: Iterable<string>): Promise<void> {
-  const rules = new CSSStyleSheet();
-  document.adoptedStyleSheets.push(rules);
+  // An element, because Safari before version 16.4 cannot make a sheet without one.
+  const rules = document.head.appendChild(document.createElement("style"));
   const scale = Math.min(3, Math.max(2, Math.ceil(window.devicePixelRatio)));
   for (const motif of motifs) {
     if (printed.has(motif)) continue;
@@ -71,7 +71,7 @@ export async function printPlaces(motifs: Iterable<string>): Promise<void> {
     // The dashed edge is left to the page, which draws it sharp at every size.
     const shapes = unlettered(motif, "slot").shapes.filter((shape) => shape.kind !== "path" || !shape.dash);
     drawScene(ctx, { ...STAMP, shapes }, { x: 0, y: 0, scale });
-    rules.insertRule(`[data-print="${motif}"]::before { background-image: url("${canvas.toDataURL()}") }`);
+    rules.sheet?.insertRule(`[data-print="${motif}"]::before { background-image: url("${canvas.toDataURL()}") }`);
   }
 }
 

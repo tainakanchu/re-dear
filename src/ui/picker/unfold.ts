@@ -39,6 +39,8 @@ export function unfold(room: HTMLElement, open: boolean, seen: number): Unfoldin
     movements.push(move(element, place + from, place + to, composite));
   }
 
+  // Safari before version 16 only knows the first one.
+  edge.style.overflow = "hidden";
   edge.style.overflow = "clip";
   const stop = () => {
     edge.style.overflow = "";
