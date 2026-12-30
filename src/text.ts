@@ -182,6 +182,6 @@ export const text = {
     clearConfirm: "要清除選好的場次、自己加的場次和暱稱嗎？清除後無法復原。",
     clearSure: "確定清除",
     cleared: "已清除。",
-    madeBy: "製作：tainakanchu",
+    madeBy: "製作：かんちゅ",
   },
 };
