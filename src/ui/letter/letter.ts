@@ -3,16 +3,11 @@ import { imageSize, loadLetterFonts, renderLetter, type LetterOptions } from "..
 import { fiveOf, keptOf } from "../../lib/five.ts";
 import { selectionItems, type SelectionItem } from "../../lib/picker.ts";
 import { buildCaption } from "../../share/caption.ts";
-import {
-  copyText,
-  saveImage,
-  shareImage,
-  type CopyResult,
-  type SaveResult,
-  type ShareResult,
-} from "../../share/image.ts";
+import { copyText, isPhone, saveImage, shareImage, type SaveResult, type ShareResult } from "../../share/image.ts";
 import { store } from "../../state/index.ts";
+import { text } from "../../text.ts";
 import { quiet } from "../motion.ts";
+import { at, say } from "../quiet.ts";
 import { createValue } from "../value.ts";
 import { freePlaces } from "./five.ts";
 import { readPhoto } from "./photo.ts";
@@ -36,7 +31,8 @@ export interface Letter {
   /** How the last attempts to send this letter went. */
   shared: ShareResult | null;
   saved: SaveResult | null;
-  copied: CopyResult | null;
+  /** The caption could not be copied, so it has to be there to be copied by hand. */
+  copyFailed: boolean;
 }
 
 // Long enough for a run of taps to end in one picture.
@@ -69,7 +65,7 @@ function read(): Letter {
     failed: false,
     shared: null,
     saved: null,
-    copied: null,
+    copyFailed: false,
   };
 }
 
@@ -188,7 +184,11 @@ export async function share(): Promise<ShareResult | null> {
 
 export function save(): void {
   const { options, png } = letter.get();
-  if (png) report(options, { saved: saveImage(png, filename(options)), copied: null });
+  if (!png) return;
+  const saved = saveImage(png, filename(options));
+  report(options, { saved, copyFailed: false });
+  // On a phone there is more to say about it, which stays below the button.
+  if (saved === "download" && !isPhone()) at("sending", () => say(text.image.downloadStarted));
 }
 
 /** It only tells of what can be seen on the letter: anything else would give away how much was left out. */
@@ -196,7 +196,13 @@ export const captionOf = ({ items, missed }: Options): string => buildCaption(it
 
 export async function copyCaption(): Promise<void> {
   const { options, missing } = letter.get();
-  if (missing !== "stamp") report(options, { copied: await copyText(captionOf(options)), saved: null });
+  if (missing === "stamp") return;
+  if ((await copyText(captionOf(options))) === "failed") {
+    report(options, { copyFailed: true, saved: null });
+    return;
+  }
+  report(options, { copyFailed: false });
+  at("sending", () => say(text.image.copied));
 }
 
 let seen = store.getState();

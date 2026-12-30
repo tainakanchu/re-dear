@@ -1,6 +1,7 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { canShareImage, isAppleMobile, isInsideApp, isPhone, type SaveResult, type ShareResult } from "../../share/image.ts";
 import { text } from "../../text.ts";
+import { afterPaint } from "../motion.ts";
 import { useValue } from "../value.ts";
 import { filming, isMeant, saveFilm, shareFilm } from "./film.ts";
 import { FilmActions } from "./FilmActions.tsx";
@@ -19,10 +20,15 @@ const shareNotes: Partial<Record<ShareResult, string>> = {
 /** What the button is good for in this browser, before anybody has pressed it. */
 const promise = !isPhone() ? image.openOnPhone : canShareImage() ? image.shareWhere : saveFirst;
 
-const saveNotes: Partial<Record<SaveResult, string>> = {
-  download: isInsideApp() ? image.downloadStartedInApp : isAppleMobile() ? image.downloadStartedApple : image.downloadStarted,
-  failed: image.saveFailed,
-};
+/** Where a picture ends up on a phone, or how else to keep it. */
+const downloadNote = isInsideApp()
+  ? image.downloadStartedInApp
+  : isAppleMobile()
+    ? image.downloadStartedApple
+    : isPhone()
+      ? image.downloadStartedOnPhone
+      : undefined;
+const saveNotes: Partial<Record<SaveResult, string>> = { download: downloadNote, failed: image.saveFailed };
 
 function shareLine({ missing, failed, slow, shared }: Letter): string {
   if (missing === "stamp") return image.empty;
@@ -32,21 +38,22 @@ function shareLine({ missing, failed, slow, shared }: Letter): string {
   return (shared && shareNotes[shared]) ?? promise;
 }
 
-function copyLine({ saved, copied }: Letter): string | undefined {
-  if (copied) return copied === "copied" ? image.copied : image.copyFailed;
+function saveLine({ saved, copyFailed }: Letter): string | undefined {
+  if (copyFailed) return image.copyFailed;
   return (saved && saveNotes[saved]) ?? undefined;
 }
 
 /** `notice` stands right above the share button, which it must never cover. */
 export function Actions({ notice }: { notice?: ReactNode }) {
   const current = useValue(letter);
-  const { options, missing, png, slow, shared, copied } = current;
+  const { options, missing, png, slow, copyFailed } = current;
   const lines = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLDivElement>(null);
-  // "Save the picture first" must not leave the save button below the edge of the sheet. A second tap counts too.
-  useEffect(() => {
-    if (shared && shareNotes[shared]) more.current?.scrollIntoView({ block: "nearest" });
-  }, [current, shared]);
+  async function sharePicture() {
+    const result = await share();
+    // "Save the picture first" must not leave the save button below the edge of the sheet.
+    if (result && shareNotes[result]) afterPaint(() => more.current?.scrollIntoView({ block: "nearest" }));
+  }
   // A moment of waiting is not worth a flicker on every tap.
   const waiting = slow || missing !== null;
   const large = useRef<HTMLButtonElement>(null);
@@ -54,7 +61,7 @@ export function Actions({ notice }: { notice?: ReactNode }) {
   const shown = useValue(filming);
   const film = shown.stage === "ready" ? shown : null;
   const [label, send] = !film
-    ? ([image.share, share] as const)
+    ? ([image.share, sharePicture] as const)
     : film.shareable
       ? ([text.film.share, shareFilm] as const)
       : ([text.film.save, saveFilm] as const);
@@ -101,8 +108,8 @@ export function Actions({ notice }: { notice?: ReactNode }) {
         >
           {image.copyCaption}
         </button>
-        <p role="status">{copyLine(current)}</p>
-        {copied === "failed" && (
+        <p role="status">{saveLine(current)}</p>
+        {copyFailed && (
           <textarea
             readOnly
             rows={6}

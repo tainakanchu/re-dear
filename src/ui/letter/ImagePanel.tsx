@@ -7,7 +7,7 @@ import { text } from "../../text.ts";
 import { Choice } from "../Choice.tsx";
 import { glide } from "../motion.ts";
 import { leaveOnEnter } from "../press.ts";
-import { hush } from "../quiet.ts";
+import { at, hush } from "../quiet.ts";
 import { QuietBar } from "../QuietBar.tsx";
 import { useMediaQuery } from "../useMediaQuery.ts";
 import { useValue } from "../value.ts";
@@ -40,8 +40,8 @@ function useLowWindow(): boolean {
   return low;
 }
 
-/** The letter and everything that can be done with it. `apart` from the page, it says itself what has happened. */
-export function ImagePanel({ apart }: { apart?: boolean }) {
+/** The letter and everything that can be done with it. It says itself what has happened here. */
+export function ImagePanel() {
   const { options, missing } = useValue(letter);
   const { design, selected } = options;
   const isMore = selected.length > FIVE;
@@ -59,10 +59,8 @@ export function ImagePanel({ apart }: { apart?: boolean }) {
   /** Whatever gets another place by a change moves there. */
   function change(apply: () => void) {
     const parts = panel.current?.querySelectorAll(":scope > :not(.settings), .settings > *, .actions > *");
-    glide(parts ?? [], () => flushSync(apply));
+    at("letter", () => glide(parts ?? [], () => flushSync(apply)));
   }
-
-  const notice = apart && <QuietBar change={change} />;
 
   function setAmount(amount: ImageAmount) {
     // What was said about a choice of five means nothing once all of them are on the letter.
@@ -120,10 +118,10 @@ export function ImagePanel({ apart }: { apart?: boolean }) {
         {missing !== "stamp" && design !== "letter" && !choice && <p className="hint">{image.tapHint}</p>}
       </div>
       {!choice && photo}
-      {choice && <Chooser change={change} notice={notice} />}
+      {choice && <Chooser change={change} notice={<QuietBar spots={["letter"]} change={change} />} />}
       {/* It comes when one is left out, and must not push away the others under the finger. */}
       {choice && missedShows}
-      <Actions notice={!choice && notice} />
+      <Actions notice={<QuietBar spots={choice ? ["sending"] : ["letter", "sending"]} change={change} />} />
       <Finished />
     </div>
   );

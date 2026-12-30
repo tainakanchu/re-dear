@@ -20,7 +20,7 @@ export function App() {
         {wide && <SideColumn />}
       </main>
       <Footer />
-      <QuietBar />
+      <QuietBar spots={wide ? ["list"] : undefined} />
       {!wide && <BottomBar />}
     </>
   );

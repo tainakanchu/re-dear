@@ -70,6 +70,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* Nothing moves to the side when the letter lies over the page, where scrollbars take room. */
+  scrollbar-gutter: stable;
   /* What gets the focus never ends up under the bar. */
   scroll-padding-bottom: calc(var(--bar) + 8px);
 }
@@ -1716,11 +1718,36 @@ textarea:focus-visible {
     align-self: start;
     /* Over the row with the search field, which goes on as far as the first of the stamps to choose from. */
     z-index: 3;
-    max-height: calc(100vh - 2 * var(--frame));
-    margin: 0 -8px;
+    /* As tall as the window even if there is less in it: what moves up from below must not make a scrollbar come. */
+    height: calc(100vh - 2 * var(--frame));
+    /* Room for shadows, and on the right for the scrollbar as well, even if there is nothing to scroll: when the letter
+       changes its width, every movement on it ends. */
+    margin: 0 -16px 0 -8px;
     padding: 0 8px;
     /* Not to the side, where something can reach over the edge while it moves. */
-    overflow: hidden auto;
+    overflow: hidden scroll;
+  }
+
+  .side::-webkit-scrollbar {
+    width: 8px;
+  }
+
+  .side::-webkit-scrollbar-thumb {
+    border: 2px solid transparent;
+    border-radius: 4px;
+    background: var(--grey) content-box;
+  }
+
+  /* Firefox */
+  @supports not selector(::-webkit-scrollbar) {
+    .side {
+      scrollbar-width: thin;
+      scrollbar-color: var(--grey) transparent;
+    }
+  }
+
+  .panel .quiet {
+    min-width: 0;
   }
 
   .side h2 {
@@ -1913,6 +1940,7 @@ textarea:focus-visible {
   height: 100%;
   padding: 4px 16px 0;
   overflow: hidden auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   background: var(--paper);
 }

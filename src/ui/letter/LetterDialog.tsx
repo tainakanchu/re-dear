@@ -48,7 +48,7 @@ export function LetterDialog({ open, atOnce, onClose }: LetterDialogProps) {
               {text.common.close}
             </button>
           </header>
-          <ImagePanel apart />
+          <ImagePanel />
         </div>
       </div>
     </dialog>

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { hush, notice, say } from "../../../src/ui/quiet.ts";
+import { at, hush, notice, say } from "../../../src/ui/quiet.ts";
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => {
@@ -27,5 +27,18 @@ describe("the quiet bar", () => {
     say("done");
     hush("still working");
     expect(said()).toBe("done");
+  });
+
+  it("says things where they were done, and in the list when nobody tells where", () => {
+    const spot = () => notice.get()?.spot;
+    at("letter", () => {
+      at("sending", () => say("copied"));
+      expect(spot()).toBe("sending");
+      say("left out");
+      expect(spot()).toBe("letter");
+    });
+    expect(() => at("letter", () => JSON.parse("{"))).toThrow();
+    say("put on");
+    expect(spot()).toBe("list");
   });
 });
