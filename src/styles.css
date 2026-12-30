@@ -39,7 +39,7 @@
   --fields: 54px;
   --tools: 60px;
   --bar: calc(68px + env(safe-area-inset-bottom));
-  --notice: 52px;
+  --notice: 66px;
 }
 
 .picker[data-spanning="true"] {

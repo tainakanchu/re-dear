@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "rea
 import { serifWidth } from "../../art/fonts.ts";
 import { text } from "../../text.ts";
 import { Clauses } from "../picker/Clauses.tsx";
-import { fullName } from "../shows.ts";
+import { showName } from "../shows.ts";
 import { StampFace } from "../StampFace.tsx";
 import { useValue } from "../value.ts";
 import { leaveOut, putOn } from "./five.ts";
@@ -43,7 +43,7 @@ export function Chooser({ change, notice }: ChooserProps) {
       <div ref={row} className="chooser-row">
         {[...selected].reverse().map((item) => {
           const on = items.includes(item);
-          const name = fullName(item);
+          const name = showName(item);
           return (
             <button
               key={item.id}

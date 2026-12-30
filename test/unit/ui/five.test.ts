@@ -145,7 +145,7 @@ describe("choosing five", () => {
     store.setMany(SEVEN.slice(0, 6), true);
     const before = onLetter();
     putOn(item(SEVEN[0]), options());
-    expect(said()).toBe("高雄 2018.03.17 已換掉");
+    expect(said()).toBe("Nice to Meet You Again 高雄 2018.03.17 已換掉");
     undo();
     expect(onLetter()).toEqual(before);
     // Nobody has chosen: the next one is among them again.
@@ -238,7 +238,7 @@ describe("a place for a missed show", () => {
     keepPlace(SEVEN[4]);
     keepPlace(SEVEN[3]);
     tap(SEVEN[5]);
-    expect(said()).toBe("台北 2020.07.19 已加入，台北 2019.09.22 已換掉");
+    expect(said()).toBe("Two-way Street 台北 2020.07.19 已加入，約翰的微醺 台北 2019.09.22 已換掉");
     expect(missed()).toEqual([SEVEN[4]]);
     undo();
     expect(missed()).toEqual([SEVEN[3], SEVEN[4]]);
@@ -249,7 +249,7 @@ describe("a place for a missed show", () => {
     expect(missed()).toEqual([SEVEN[4]]);
     // It may turn out that somebody has been there.
     tap(SEVEN[4]);
-    expect(said()).toBe("高雄 2023.02.19 已加入");
+    expect(said()).toBe("In Mind 高雄 2023.02.19 已加入");
   });
 
   it("goes to one that is chosen for the letter as well", () => {
@@ -257,7 +257,7 @@ describe("a place for a missed show", () => {
     leaveOut(item(SEVEN[6]));
     keepPlace(ANOTHER);
     putOn(item(SEVEN[6]), options());
-    expect([said(), missed()]).toEqual(["台北 2016.11.13 已換掉", []]);
+    expect([said(), missed()]).toEqual(["When nowhere meet Sweet John! 台北 2016.11.13 已換掉", []]);
     undo();
     expect([onLetter().length, missed()]).toEqual([4, [ANOTHER]]);
     putOn(item(SEVEN[6]), options());
