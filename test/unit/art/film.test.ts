@@ -47,27 +47,28 @@ beforeAll(() => {
 afterAll(() => vi.unstubAllGlobals());
 
 const COUNTS = [1, 2, 3, 7, 12, 13, 14, 40, 150];
-const letter = (count: number): LetterOptions => ({
+const letter = (count: number, rest: Partial<LetterOptions> = {}): LetterOptions => ({
   items: nights(count),
   name: "小安",
   design: "stamps",
   size: "story",
   siteLabel: "example.org/re-dear",
+  ...rest,
 });
 
 /** The film, a screen to show it on, and its table: the paper with everything that has come to rest. */
-function show(count: number) {
+function show(count: number, rest?: Partial<LetterOptions>) {
   papers.length = 0;
-  const film = createFilm(letter(count));
+  const film = createFilm(letter(count, rest));
   const [table] = papers;
   const screen = new Paper();
   const at = (seconds: number) => (film.drawFrame(screen.context, seconds), screen);
   return { film, still: film.still as unknown as Paper, table: table!, at };
 }
 
-const captions = (count: number) => {
+const captions = (count: number, rest?: Partial<LetterOptions>) => {
   const paper = new Recorder();
-  renderLetter(paper.context, letter(count));
+  renderLetter(paper.context, letter(count, rest));
   return paper.written;
 };
 
@@ -116,6 +117,17 @@ describe("createFilm", () => {
     stamps.forEach((above, i) => {
       for (const [k, below] of stamps.slice(0, i).entries()) if (overlap(above, below)) expect(turns[i]).toBeGreaterThan(turns[k]!);
     });
+  });
+
+  it("has missed shows on the paper before anything is written", () => {
+    const missed = [{ id: "missed", date: "2019-04-11", city: "花蓮", name: "Bubble Logic" }];
+    const { film, still, at } = show(3, { missed, size: "feed" });
+    // The sheet has just come out.
+    const words = at(1.9).written.map(({ text }) => text);
+    expect(words).toContain("花蓮 2019.04.11");
+    expect(words).not.toContain(letterText.missed.night[0]);
+    expect(still.written).toEqual(captions(3, { missed }));
+    expect(at(film.duration).copied).toBe(still);
   });
 
   it("writes one line after the other", () => {

@@ -216,7 +216,7 @@ export function createFilm(options: LetterOptions): Film {
   /** The table without stamps. */
   function drawPaper(): void {
     drawGround(tableContext, page);
-    drawBlankSheet(tableContext, page, story.siteLabel);
+    drawBlankSheet(tableContext, story);
     drawPocket(tableContext, page);
     for (const { line } of words.slice(0, settledWords)) write(tableContext, line);
   }
@@ -265,7 +265,7 @@ export function createFilm(options: LetterOptions): Film {
     ctx.save();
     moveEnvelope(ctx, page, 1 - out, TILT * (1 - out) + held * hand(pose, "tilt", 0.5));
     ctx.translate(held * hand(pose, "x", 4), held * hand(pose, "y", 4));
-    drawEnvelope(ctx, page, { flap, out }, () => drawBlankSheet(ctx, page, story.siteLabel));
+    drawEnvelope(ctx, page, { flap, out }, () => drawBlankSheet(ctx, story));
     drawInscription(ctx, 1);
     ctx.restore();
   }

@@ -2,7 +2,7 @@
 import { drawStamp, finishDrawing, pictureOfStamp, type StampPicture, type StampPose } from "../../art/landing.ts";
 import type { PlacedStamp } from "../../art/layout.ts";
 import { placedScene } from "../../art/letter.ts";
-import { STAMP, type StampItem } from "../../art/stamp.ts";
+import { NAMED, STAMP, type StampItem } from "../../art/stamp.ts";
 
 /** A stamp as it lies in its place, shadow and all, to be copied pixel by pixel. */
 export interface LaidPicture {
@@ -41,7 +41,8 @@ export function createPictures(): Pictures {
   return {
     get: (id) => made.get(id)?.picture,
     prepare(item, place, width, exact = false) {
-      const of = [item.date, item.city, item.name, item.motif].join("\n");
+      // A narrow one says less, in larger type.
+      const of = [item.date, item.city, item.name, item.motif, place.w < NAMED].join("\n");
       const known = made.get(item.id);
       const [least, most] = exact ? [0.9, 1.6] : [0.45, 3];
       if (known?.of === of && known.width >= width * least && known.width <= width * most) return false;

@@ -1,8 +1,10 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { text } from "../../text.ts";
 import { hush, say } from "../quiet.ts";
+import { useStore } from "../useStore.ts";
 import { useValue } from "../value.ts";
 import { dropFilm } from "./film.ts";
+import { isUnseen } from "./five.ts";
 import { hidePage, letter, letterOnPage, sent, share } from "./letter.ts";
 import { LetterDialog } from "./LetterDialog.tsx";
 import { Preview } from "./Preview.tsx";
@@ -12,8 +14,12 @@ import { useSheet } from "./useSheet.ts";
 
 /** On phones: the letter in small, always in reach. */
 export function BottomBar() {
-  const { missing, png, slow, failed } = useValue(letter);
+  const { options, missing, png, slow, failed } = useValue(letter);
   const sheet = useSheet();
+  const seen = useStore((state) => state.seen);
+  /** Nobody has seen yet which five would be sent. The button goes on saying so until the sheet lies over it. */
+  const [unseen, setUnseen] = useState(false);
+  if (!sheet.open && unseen !== isUnseen(options, seen)) setUnseen(!unseen);
   const bar = useRef<HTMLDivElement>(null);
   const small = useRef<HTMLSpanElement>(null);
   const stage = useRef<Stage>(null);
@@ -63,11 +69,11 @@ export function BottomBar() {
           type="button"
           className="button"
           // Without a photo or after a failure the tap still leads somewhere: to the sheet.
-          aria-disabled={!png && !missing && !failed}
-          data-waiting={slow || missing !== null}
-          onClick={() => void send()}
+          aria-disabled={!unseen && !png && !missing && !failed}
+          data-waiting={!unseen && (slow || missing !== null)}
+          onClick={unseen ? open : () => void send()}
         >
-          {text.image.share}
+          {unseen ? text.image.pickFive : text.image.share}
         </button>
       </div>
       <LetterDialog open={sheet.open} atOnce={sheet.swiped} onClose={sheet.hide} />

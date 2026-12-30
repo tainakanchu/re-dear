@@ -6,6 +6,11 @@ export const letterText = {
   someone: "台下的我",
   // Thanks and two years alone would read as a farewell.
   thanks: ["有你們的晚上，", "我都好好收著。", "謝謝，下次見。"],
+  /** What the pale prints are, before the last line of the thanks; the second form is for a single one. */
+  missed: {
+    nights: ["沒去到的那幾晚，", "也留了位子。"],
+    night: ["沒去到的那一晚，", "也留了位子。"],
+  },
   letter: {
     opening: ["十年前的那封信，我收到了。", "這是我的回信。"],
     /** Leads into the list of nights; the second form is for a single one. */

@@ -1,9 +1,10 @@
 import { schools, showById, tourById } from "../../shared/data.ts";
 import type { Show } from "../../shared/types.ts";
 import { withoutYear, type StampItem } from "../art/stamp.ts";
+import { keptOf } from "../lib/five.ts";
 import { formatDate } from "../lib/format.ts";
 import { selectionItems, type SelectionItem } from "../lib/picker.ts";
-import { store } from "../state/index.ts";
+import { store, type State, type Undo } from "../state/index.ts";
 import { text } from "../text.ts";
 import { reveal } from "./motion.ts";
 import { say } from "./quiet.ts";
@@ -27,19 +28,33 @@ export const showName = ({ name, city, tour }: StampItem): string =>
 export const schoolOf = ({ category, venue }: Show): string | undefined =>
   category === "campus" ? schools.get(venue) : undefined;
 
+type Message = (name: string, date: string) => string;
+const about = (message: Message, item: StampItem): string => message(showName(item), formatDate(item.date));
+
+/** Says what has happened to a show. */
+export const tell = (message: Message, item: StampItem, undo: Undo): void => say(about(message, item), undo);
+
+/** Says how the selection has changed since `before`, and which missed shows had to make room on the letter for it. */
+export function tellChange(message: string, before: State, undo: Undo): void {
+  const state = store.getState();
+  const gone = keptOf(before).filter((id) => ![...keptOf(state), ...state.shows].includes(id));
+  say([message, ...gone.map((id) => about(text.quiet.exchanged, listedItem(id)))].join("，"), undo);
+}
+
 export function takeOff(item: StampItem): void {
   const undo = store.remove(item.id);
-  if (undo) say(text.quiet.removed(showName(item), formatDate(item.date)), undo);
+  if (undo) tell(text.quiet.removed, item, undo);
 }
 
 /** One tap on the button of a listed show. */
 export function toggleShow(id: string, button: Element): void {
   const item = listedItem(id);
-  if (store.getState().shows.includes(id)) {
+  const before = store.getState();
+  if (before.shows.includes(id)) {
     takeOff(item);
   } else {
     store.toggle(id);
-    say(text.quiet.stamped(showName(item), formatDate(item.date)), () => store.remove(id));
+    tellChange(about(text.quiet.stamped, item), before, () => store.remove(id));
   }
   // What is said about it must not lie on it, nor on its neighbours that are tapped next.
   reveal(button);

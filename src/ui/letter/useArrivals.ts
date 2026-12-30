@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { pictureOfStamp, restingPose } from "../../art/landing.ts";
-import { layoutStamps, type PlacedStamp } from "../../art/layout.ts";
-import { PAGES, placedScene } from "../../art/letter.ts";
+import type { PlacedStamp } from "../../art/layout.ts";
+import { PAGES, placedScene, stampPlaces } from "../../art/letter.ts";
 import { afterPaint, nod, now, pace, turnOf } from "../motion.ts";
 import { fly, heldInList, type Flight, type Target } from "./flight.ts";
 import type { Options } from "./letter.ts";
@@ -15,9 +15,9 @@ function targetIn(bar: HTMLElement, letter: HTMLElement): Target {
 }
 
 /** The place of a stamp on the letter, or the middle of the paper where the design has none for it. */
-function placeOn({ items, design, size }: Options, id: string): PlacedStamp {
-  const { zone } = PAGES[size];
-  const places = design === "stamps" ? layoutStamps(items.map((item) => item.id), zone) : [];
+function placeOn(options: Options, id: string): PlacedStamp {
+  const { zone } = PAGES[options.size];
+  const places = options.design === "stamps" ? stampPlaces(options) : [];
   const [w, h] = [240, 320];
   const middle = { id, x: zone.x + (zone.w - w) / 2, y: zone.y + (zone.h - h) / 2, w, h, angle: 0 };
   return places.find((place) => place.id === id) ?? middle;
@@ -33,7 +33,8 @@ export function useArrivals(options: Options, bar: RefObject<HTMLElement | null>
   const flights = useRef(new Map<string, Flight>());
 
   useEffect(() => {
-    const before = new Set(latest.current.items.map(({ id }) => id));
+    // What was selected before and is only new to the letter does not come from the list.
+    const before = new Set(latest.current.selected.map(({ id }) => id));
     const after = new Set(options.items.map(({ id }) => id));
     const added = options.items.filter(({ id }) => !before.has(id));
     latest.current = options;

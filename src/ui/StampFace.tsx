@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { SceneSvg } from "../art/SceneSvg.tsx";
 import { stampTilt, type StampItem } from "../art/stamp.ts";
 import { formatDate } from "../lib/format.ts";
@@ -8,7 +8,7 @@ import { motifOf, stampParts } from "./stampPicture.ts";
 interface StampFaceProps {
   item: StampItem;
   /** What stands above the date. */
-  title: string;
+  title: ReactNode;
   on: boolean;
 }
 

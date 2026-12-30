@@ -6,7 +6,7 @@ import { makeFilm } from "../../../src/ui/letter/studio.ts";
 
 vi.mock("../../../src/ui/letter/letter.ts", async () => {
   const { createValue } = await import("../../../src/ui/value.ts");
-  return { letter: createValue({ options: { items: [], name: "小安", design: "stamps", size: "story" } }) };
+  return { letter: createValue({ options: { items: [], missed: [], name: "小安", design: "stamps", size: "story" } }) };
 });
 vi.mock("../../../src/ui/letter/studio.ts", () => ({ makeFilm: vi.fn(), FilmView: () => null }));
 
@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   dropFilm();
-  change({ name: "小安", size: "story" });
+  change({ name: "小安", size: "story", missed: [] });
   vi.mocked(makeFilm).mockReset();
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -84,6 +84,13 @@ describe("a film of the letter", () => {
     change({ size: "feed" });
     expect(signal().aborted).toBe(true);
     expect(filming.get()).toEqual({ stage: "none", failed: false });
+  });
+
+  it("goes when a place on the letter is kept for a show", async () => {
+    maker().resolve();
+    await startFilm();
+    change({ missed: [{ id: "a", date: "2019-04-11", city: "花蓮", name: "Bubble Logic" }] });
+    expect(filming.get().stage).toBe("none");
   });
 
   it("can fail, which is forgotten as soon as somebody leaves or tries again", async () => {

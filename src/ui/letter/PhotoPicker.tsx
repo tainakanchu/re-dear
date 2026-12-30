@@ -37,7 +37,7 @@ export function PhotoPicker({ input }: { input: RefObject<HTMLInputElement | nul
           {text.image.removePhoto}
         </button>
       )}
-      <p className="hint">{text.image.photoStays}</p>
+      {!photo && <p className="hint">{text.image.photoStays}</p>}
       {failed && (
         <p className="problem" role="alert">
           {text.image.photoFailed}

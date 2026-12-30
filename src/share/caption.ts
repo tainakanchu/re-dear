@@ -16,10 +16,12 @@ const showLine = ({ date, city, name }: SelectionItem) =>
 /**
  * A list too long for one line per show
  * becomes the cities of each year, or just the years. It never says how many there are.
+ * Shows that somebody could not go to stand apart, under words of their own.
  */
-export function buildCaption(items: readonly SelectionItem[]): string {
-  const { thanks, yearLine } = text.caption;
-  const compose = (lines: string[]) => [thanks, lines.join("\n"), HASHTAGS].filter(Boolean).join("\n\n");
+export function buildCaption(items: readonly SelectionItem[], missed: readonly SelectionItem[] = []): string {
+  const { thanks, missed: heading, yearLine } = text.caption;
+  const apart = missed.length > 0 ? [heading, ...missed.map(showLine)].join("\n") : "";
+  const compose = (lines: string[]) => [thanks, lines.join("\n"), apart, HASHTAGS].filter(Boolean).join("\n\n");
 
   const full = compose(items.map(showLine));
   if (full.length <= CAPTION_LIMIT) return full;

@@ -236,6 +236,7 @@ function Letter({ count, design, size, photo }: LetterProps) {
     if (!ctx) return;
     const options: LetterOptions = {
       items: chosenItems(count),
+      missed: sampleItems(Number(query.get("missed") ?? 0)).map((item) => ({ ...item, id: `missed-${item.id}` })),
       name: query.get("name") ?? "小安",
       design,
       size,
@@ -254,13 +255,15 @@ function Letter({ count, design, size, photo }: LetterProps) {
 
 const photos = await Promise.all(list("photo", "none").map((kind) => (kind === "none" ? undefined : samplePhoto(kind))));
 
+const design = (query.get("design") ?? "stamps") as ImageDesign;
+
 const Letters = () =>
   (list("size", "story,feed") as ImageSize[]).flatMap((size) =>
-    list("n", "1,2,3,7,12,24,40,80,150").map((count, i) => (
+    list("n", design === "cover" ? "1,2,3,4,5" : "1,2,3,7,12,24,40,80,150").map((count, i) => (
       <Letter
         key={size + count}
         count={Number(count)}
-        design={(query.get("design") ?? "stamps") as ImageDesign}
+        design={design}
         size={size}
         photo={photos[i % photos.length]}
       />

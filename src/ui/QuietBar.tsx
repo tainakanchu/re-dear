@@ -1,12 +1,18 @@
 import { useRef, useState } from "react";
+import type { Undo } from "../state/index.ts";
 import { text } from "../text.ts";
 import { isMeantSince } from "./press.ts";
 import { hush, notice } from "./quiet.ts";
 import { useStay } from "./useStay.ts";
 import { useValue } from "./value.ts";
 
+interface QuietBarProps {
+  /** Runs what changes the page around it. */
+  change?: (undo: Undo) => void;
+}
+
 /** Always on the page, if only out of sight, because screen readers announce changes only in what is there. */
-export function QuietBar() {
+export function QuietBar({ change = (undo) => undo() }: QuietBarProps) {
   const current = useValue(notice);
   const bar = useRef<HTMLDivElement>(null);
   const { here } = useStay(current !== null, bar);
@@ -24,7 +30,7 @@ export function QuietBar() {
           onClick={(event) => {
             // It may have come to where a finger was on its way to the next stamp.
             if (!isMeantSince(said.since, event)) return;
-            undo();
+            change(undo);
             hush();
           }}
         >

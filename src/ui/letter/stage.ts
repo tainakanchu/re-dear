@@ -3,7 +3,7 @@
  * themselves, or the whole sheet slips into its envelope and out of it again.
  */
 import { drawEnvelope, moveEnvelope } from "../../art/envelope.ts";
-import { drawStamp, restingPose } from "../../art/landing.ts";
+import { drawStamp, restingPose, type StampPose } from "../../art/landing.ts";
 import type { PlacedStamp } from "../../art/layout.ts";
 import { drawBlankSheet, drawGround, drawSheet, PAGES, renderLetter, type Page } from "../../art/letter.ts";
 import type { StampItem } from "../../art/stamp.ts";
@@ -11,7 +11,7 @@ import { afterPaint, now, pace, setMoving, turnOf, whenIdle, type Pace } from ".
 import { CLOSED, endOf, OPEN, poseAt, type Course, type Cue } from "./course.ts";
 import * as cues from "./cues.ts";
 import { writeFirstLetter, type Word } from "./firstLetter.ts";
-import { fly, heldInList, targetOf, type Flight } from "./flight.ts";
+import { fly, heldInList, targetOf, type Flight, type Target } from "./flight.ts";
 import type { Options } from "./letter.ts";
 import { between, canvasFor, drawPaper, paperOf, WIDTH } from "./pages.ts";
 import { createPictures, layDown, type LaidPicture } from "./pictures.ts";
@@ -53,6 +53,8 @@ interface Shown {
 /** The next letter with its paper, ready for the stamps to move. */
 interface Prepared extends Shown {
   sheet: HTMLCanvasElement;
+  /** The paper as it was, if it changes as well. */
+  former?: HTMLCanvasElement;
   /** Stamps that only get another place. */
   laid: ReadonlyMap<string, LaidPicture>;
 }
@@ -69,6 +71,9 @@ const pacesNow = (): Paces => ({
 const pageOf = ({ size }: Options): Page => PAGES[size];
 const placeOf = (place: PlacedStamp): Place => ({ id: place.id, rest: restingPose(place) });
 const byId = (items: readonly StampItem[]) => new Map(items.map((item) => [item.id, item]));
+/** Whether the paper changes as well: the list of nights, the pale prints, the place for the first stamp. */
+const hasOtherPaper = (before: Options, after: Options): boolean =>
+  after.design === "letter" || before.items.length === 0 || before.missed.length + after.missed.length > 0;
 const samePlaces = (a: readonly PlacedStamp[], b: readonly PlacedStamp[]) =>
   a.length === b.length && a.every(({ id, x, y, w }, i) => id === b[i]!.id && x === b[i]!.x && y === b[i]!.y && w === b[i]!.w);
 
@@ -87,8 +92,8 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
   let prepared: Prepared | undefined;
   /** The paper that is drawn while something moves, and the size it belongs to. */
   let sheet: { picture: HTMLCanvasElement; page: Page } | undefined;
-  /** The empty place on a letter without stamps, until the first one covers it. */
-  let empty: { picture: HTMLCanvasElement; until: number } | undefined;
+  /** The paper as it was. The new one fades in over it from one moment to the other. */
+  let former: { picture: HTMLCanvasElement; from: number; to: number } | undefined;
   let words: readonly Word[] = [];
   let laid: ReadonlyMap<string, LaidPicture> = new Map();
   let tracks: Tracks = new Map();
@@ -149,7 +154,7 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
     restless = false;
     setMoving(canvas, false);
     endFlights("end");
-    prepared = sheet = empty = course = shape = undefined;
+    prepared = sheet = former = course = shape = undefined;
     words = [];
     laid = new Map();
     swapping = unread = false;
@@ -218,17 +223,19 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
       rest();
       return;
     }
-    if (before.options.items.length === 0 && !empty) {
-      const [bare, bareContext] = canvasFor(page, width);
-      drawSheet(bareContext, before.options);
-      empty = { picture: bare, until: Infinity };
+    let paper: HTMLCanvasElement | undefined;
+    if (hasOtherPaper(before.options, options)) {
+      const [copy, copyContext] = canvasFor(page, width);
+      if (sheet) drawPapers(copyContext, now());
+      else drawSheet(copyContext, before.options);
+      paper = copy;
     }
     const target = targetOf(canvas, WIDTH);
     const items = byId([...before.options.items, ...options.items]);
     const old = new Map(before.stamps.map((place) => [place.id, place]));
     const next = new Map<string, LaidPicture>();
     for (const place of [...before.stamps, ...stamps]) {
-      const held = tracks.has(place.id) ? null : heldInList(place.id, target);
+      const held = tracks.has(place.id) ? null : originOf(place.id, target);
       pictures.prepare(items.get(place.id)!, place, Math.max(place.w, held?.w ?? 0) * across);
     }
     for (const place of stamps) {
@@ -238,12 +245,17 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
       const same = from && Math.abs(from.w / place.w - 1) < 0.04 && Math.abs(from.angle - place.angle) < 0.6;
       if (same && stamp) next.set(place.id, layDown(stamp, restingPose(place), across));
     }
-    pictures.finish([picture, ...[...next.values()].map((one) => one.picture)]);
+    pictures.finish([picture, ...(paper ? [paper] : []), ...[...next.values()].map((one) => one.picture)]);
     early ||= !ready;
-    prepared = { options, stamps, sheet: picture, laid: next };
+    prepared = { options, stamps, sheet: picture, former: paper, laid: next };
     onPlaced?.(stamps);
     // The movement begins with the frame in which it can first be seen, however long all this took.
     run();
+  }
+
+  /** Where in the list a stamp was put on. Nowhere, if it was on already and is only new to the letter. */
+  function originOf(id: string, target: Target): StampPose | null {
+    return shown?.options.selected.some((item) => item.id === id) ? null : heldInList(id, target);
   }
 
   function begin(next: Prepared, time: number): void {
@@ -260,7 +272,7 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
     paces = pacesNow();
     tracks = rearrange(tracks, next.stamps.map(placeOf), time, paces, ({ id, rest: to }): Omit<Track, "to"> => {
       const start = time + turnOf(turn++, count);
-      const from = heldInList(id, target);
+      const from = originOf(id, target);
       const picture = pictures.get(id);
       const { duration } = paces.land;
       const flight = from && picture && fly(picture, { from, to, target, begin: start, duration, until: OVER_ITS_PLACE });
@@ -273,7 +285,11 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
       const wait = turn > 1 && flights.size > 0 ? duration - paces.drop.duration : 0;
       return { way: "drop", from: above, begin: start + wait };
     });
-    if (empty?.until === Infinity) empty.until = time + (flights.size > 0 ? paces.land : paces.drop).duration;
+    if (next.former) {
+      // The empty place stays until the first stamp covers it.
+      const wait = shown?.options.items.length === 0 ? (flights.size > 0 ? paces.land : paces.drop).duration : 0;
+      former = { picture: next.former, from: time + wait, to: time + Math.max(wait, paces.glide.duration) };
+    }
     sheet = { picture: next.sheet, page: pageOf(next.options) };
     laid = next.laid;
     shown = next;
@@ -284,7 +300,7 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
   function freeze(): void {
     if (course || !shown) return;
     endFlights("vanish");
-    prepared = empty = undefined;
+    prepared = former = undefined;
     tracks = new Map();
     const page = pageOf(shown.options);
     sheet = { picture: paperOf(canvas, page, movingWidth()), page };
@@ -347,7 +363,8 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
     const time = now();
     if (prepared) begin(prepared, time);
     prepared = undefined;
-    const moving = advance(tracks, time, paces) || words.some((word) => time < word.begin + word.duration);
+    const moving =
+      advance(tracks, time, paces) || words.some((word) => time < word.begin + word.duration) || time < (former?.to ?? 0);
     draw(time);
     if (course && time >= endOf(course)) {
       const { then } = course;
@@ -368,7 +385,6 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
     const pose = course ? poseAt(course, time) : OPEN;
     const page = pageAt(time);
     const { page: sheetPage } = sheet;
-    const paper = empty && time < empty.until ? empty.picture : sheet.picture;
     ctx.setTransform(scale(), 0, 0, scale(), 0, 0);
     ctx.clearRect(0, 0, WIDTH, canvas.height / scale());
     ctx.save();
@@ -384,13 +400,22 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
       // must not come into view.
       const [up, down] = [page.paper.y - sheetPage.paper.y, page.pocket[0] - sheetPage.pocket[0]];
       ctx.translate(0, up + pose.out * Math.max(0, down - up));
-      drawPaper(ctx, paper, sheetPage);
+      drawPapers(ctx, time);
       for (const { writing, begin: start, duration } of words) writing.draw(ctx, (time - start) / duration);
       drawStamps(ctx, time, false);
     });
     ctx.restore();
     drawStamps(ctx, time, true);
     ctx.restore();
+  }
+
+  function drawPapers(ctx: CanvasRenderingContext2D, time: number): void {
+    if (!sheet) return;
+    const share = !former || time >= former.to ? 1 : Math.max(0, (time - former.from) / (former.to - former.from));
+    if (former && share < 1) drawPaper(ctx, former.picture, sheet.page);
+    ctx.globalAlpha = paces.glide.ease(share);
+    drawPaper(ctx, sheet.picture, sheet.page);
+    ctx.globalAlpha = 1;
   }
 
   /** Those that lie on the sheet, or those that are held over it. */
@@ -426,7 +451,7 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
     const page = pageOf(wanted);
     fit(movingWidth(), page.height);
     const [picture, ctx] = canvasFor(page, canvas.width);
-    drawBlankSheet(ctx, page, wanted.siteLabel);
+    drawBlankSheet(ctx, wanted);
     sheet = { picture, page };
     tracks = new Map();
     course = { from: CLOSED, cues: [], begin: now() };
@@ -470,7 +495,8 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
     { rootMargin: "25% 0px" },
   );
   const size = new ResizeObserver(() => {
-    if (canvas.clientWidth !== fitted && !unread) rest();
+    // When another letter is about to be shown, the movement to that one fits the canvas to its new size.
+    if (canvas.clientWidth !== fitted && !unread && !queued) rest();
   });
   view.observe(canvas);
   size.observe(canvas);

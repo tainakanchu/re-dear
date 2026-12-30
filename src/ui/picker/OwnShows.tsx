@@ -7,8 +7,7 @@ import type { OwnShowInput } from "../../lib/own.ts";
 import { store } from "../../state/index.ts";
 import { text } from "../../text.ts";
 import { reveal } from "../motion.ts";
-import { say } from "../quiet.ts";
-import { takeOff } from "../shows.ts";
+import { takeOff, tellChange } from "../shows.ts";
 import { stampPicture } from "../stampPicture.ts";
 import { createValue, useValue } from "../value.ts";
 import { OwnForm } from "./OwnForm.tsx";
@@ -44,12 +43,13 @@ export function OwnShows({ own, form, onForm, onSaved }: OwnShowsProps) {
   }
 
   function add(input: OwnShowInput) {
+    const before = store.getState();
     const id = store.addOwn(input);
     if (!id) return;
     lastYear.set(input.date.slice(0, 4));
     onSaved(id);
     close(id);
-    say(text.quiet.stamped(input.title, formatDate(input.date)), () => store.remove(id));
+    tellChange(text.quiet.stamped(input.title, formatDate(input.date)), before, () => store.remove(id));
   }
 
   return (

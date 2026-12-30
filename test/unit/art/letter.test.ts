@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type { ImageDesign, ImageSize } from "../../../shared/types.ts";
-import { COVER_STAMPS, imageSize, letterTexts, renderLetter, type LetterOptions } from "../../../src/art/letter.ts";
+import { imageSize, letterTexts, renderLetter, type LetterOptions } from "../../../src/art/letter.ts";
 import { letterText } from "../../../src/art/messages.ts";
 import { monthDay } from "../../../src/art/stamp.ts";
 import { formatDate } from "../../../src/lib/format.ts";
@@ -16,7 +16,11 @@ const COUNTS = [0, 1, 2, 3, 7, 12, 24, 40, 80, 150];
 const SITE = "example.org/re-dear";
 const FOOTER: string[] = [letterText.footer.page, letterText.footer.unofficial, SITE];
 
-const every = DESIGNS.flatMap((design) => SIZES.flatMap((size) => COUNTS.map((count) => ({ design, size, count }))));
+/** The cover never gets more than five. */
+const countsFor = (design: ImageDesign) => (design === "cover" ? [0, 1, 3, 5] : COUNTS);
+const every = DESIGNS.flatMap((design) =>
+  SIZES.flatMap((size) => countsFor(design).map((count) => ({ design, size, count }))),
+);
 
 function render(options: Partial<LetterOptions> & { count: number }) {
   const { count, ...rest } = options;
@@ -118,20 +122,6 @@ describe("renderLetter", () => {
     }
   });
 
-  it("puts the latest stamps on the cover, or the chosen ones", () => {
-    const items = nights(20);
-    const shown = (coverStampIds?: string[]) =>
-      render({ count: 0, items, design: "cover", coverStampIds }).stamps.map(({ id }) => id);
-    const ids = items.map(({ id }) => id);
-    expect(shown()).toEqual(ids.slice(-COVER_STAMPS));
-    expect(shown([])).toEqual(ids.slice(-COVER_STAMPS));
-    expect(shown([ids[7]!, ids[2]!])).toEqual([ids[2], ids[7]]);
-    expect(shown(ids)).toHaveLength(COVER_STAMPS);
-    // One chosen stamp that is still there is a choice; none of them left is no choice.
-    expect(shown(["gone", ids[0]!])).toEqual([ids[0]]);
-    expect(shown(["gone"])).toEqual(ids.slice(-COVER_STAMPS));
-  });
-
   it("invites to choose a photo only while there is none", () => {
     const words = render({ count: 3, design: "cover" }).written.map(({ text }) => text);
     expect(words).toContain(letterText.cover.choosePhoto);
@@ -155,8 +145,9 @@ describe("renderLetter", () => {
   });
 
   it("asks for exactly the fonts and letters it draws with", () => {
+    const missed = [{ id: "missed", date: "2019-04-13", city: "花蓮", name: "看海的晚上" }];
     for (const { design, size, count } of every) {
-      const { written, options } = render({ design, size, count, name: "阿凱" });
+      const { written, options } = render({ design, size, count, name: "阿凱", ...(design === "stamps" && count === 3 && { missed }) });
       const loaded = new Map([...letterTexts(options)].map(([font, text]) => [font.family, text]));
       // The two weights of the serif share a family; together they have to cover it.
       const serif = [...letterTexts(options)].filter(([{ family }]) => family.includes("Noto Serif")).map(([, text]) => text);

@@ -6,7 +6,7 @@ import type { TourSheet } from "../../lib/picker.ts";
 import { store } from "../../state/index.ts";
 import { text } from "../../text.ts";
 import { cascade } from "../motion.ts";
-import { say } from "../quiet.ts";
+import { tellChange } from "../shows.ts";
 import { motifPicture } from "../stampPicture.ts";
 import { useStore } from "../useStore.ts";
 import { Clauses } from "./Clauses.tsx";
@@ -71,11 +71,12 @@ function SelectAll({ sheet: { tour, stops }, describedBy }: { sheet: TourSheet; 
 
   function toggle({ currentTarget }: MouseEvent) {
     const on = !all;
-    const selected = store.getState().shows;
-    const changing = stops.map(({ id }) => id).filter((id) => selected.includes(id) !== on);
+    const before = store.getState();
+    const changing = stops.map(({ id }) => id).filter((id) => before.shows.includes(id) !== on);
     flushSync(() => store.setMany(changing, on));
     cascade(currentTarget.closest(".sheet")?.querySelectorAll(".stamp") ?? []);
-    say((on ? text.quiet.tourStamped : text.quiet.tourRemoved)(tour.title), () => store.setMany(changing, !on));
+    const message = (on ? text.quiet.tourStamped : text.quiet.tourRemoved)(tour.title);
+    tellChange(message, before, () => store.setMany(changing, !on));
   }
 
   return (

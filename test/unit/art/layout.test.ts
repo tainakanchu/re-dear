@@ -124,9 +124,9 @@ describe("rowCounts", () => {
 });
 
 describe("layoutStrip", () => {
-  it("keeps up to six stamps in one row inside its zone", () => {
+  it("keeps up to five stamps in one row inside its zone", () => {
     const zone = { x: 100, y: 900, w: 880, h: 310 };
-    for (let count = 0; count <= 6; count++) {
+    for (let count = 0; count <= 5; count++) {
       const stamps = layoutStrip(ids(count), zone);
       expect(stamps.map(({ id }) => id)).toEqual(ids(count));
       if (count > 0) expect(Math.min(...visible(stamps, CAPTION))).toBeGreaterThan(0.96);

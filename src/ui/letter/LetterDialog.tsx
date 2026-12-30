@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
 import { text } from "../../text.ts";
-import { QuietBar } from "../QuietBar.tsx";
 import { useStay } from "../useStay.ts";
 import { ImagePanel } from "./ImagePanel.tsx";
 
@@ -49,7 +48,7 @@ export function LetterDialog({ open, atOnce, onClose }: LetterDialogProps) {
               {text.common.close}
             </button>
           </header>
-          <ImagePanel notice={<QuietBar />} />
+          <ImagePanel apart />
         </div>
       </div>
     </dialog>

@@ -86,3 +86,5 @@ export interface Selection {
 
 export type ImageDesign = "stamps" | "letter" | "cover";
 export type ImageSize = "story" | "feed";
+/** How many shows are on the image of somebody who has been to more than five. */
+export type ImageAmount = "five" | "all";

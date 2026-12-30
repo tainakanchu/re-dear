@@ -1,5 +1,6 @@
 import { showById, tourById } from "../../../shared/data.ts";
 import { imageSize, loadLetterFonts, renderLetter, type LetterOptions } from "../../art/letter.ts";
+import { fiveOf, keptOf } from "../../lib/five.ts";
 import { selectionItems, type SelectionItem } from "../../lib/picker.ts";
 import { buildCaption } from "../../share/caption.ts";
 import {
@@ -13,9 +14,15 @@ import {
 import { store } from "../../state/index.ts";
 import { quiet } from "../motion.ts";
 import { createValue } from "../value.ts";
+import { freePlaces } from "./five.ts";
 import { readPhoto } from "./photo.ts";
 
-export type Options = LetterOptions & { items: readonly SelectionItem[] };
+export type Options = LetterOptions & {
+  items: readonly SelectionItem[];
+  missed: readonly SelectionItem[];
+  /** Everything that is selected, oldest first; the letter may hold only five of it. */
+  selected: readonly SelectionItem[];
+};
 
 export interface Letter {
   options: Options;
@@ -43,13 +50,19 @@ export const LATE_MS = 600_000;
 const siteLabel = (import.meta.env.VITE_SITE_URL ?? "").replace(/^https?:\/\//, "").replace(/\/$/, "");
 
 let photo: ImageBitmap | undefined;
-let coverStampIds: readonly string[] | undefined;
 
 function read(): Letter {
-  const { shows, own, name, design, size } = store.getState();
-  const items = selectionItems({ shows, own }, { showById, tourById });
+  const state = store.getState();
+  const { shows, own, name, design, size, amount } = state;
+  const sources = { showById, tourById };
+  const selected = selectionItems({ shows, own }, sources);
+  const five = fiveOf(state);
+  // The cover has no room for more.
+  const items = amount === "all" && design !== "cover" ? selected : selected.filter(({ id }) => five.includes(id));
+  const kept = freePlaces({ design, items }) > 0 ? keptOf(state) : [];
+  const missed = selectionItems({ shows: kept, own: [] }, sources);
   return {
-    options: { items, name, design, size, photo, coverStampIds, siteLabel },
+    options: { items, missed, selected, name, design, size, photo, siteLabel },
     missing: items.length === 0 ? "stamp" : design === "cover" && !photo ? "photo" : null,
     png: null,
     slow: false,
@@ -158,11 +171,6 @@ export async function choosePhoto(file: Blob): Promise<boolean> {
   return true;
 }
 
-export function setCoverStamps(ids: readonly string[]): void {
-  coverStampIds = ids;
-  refresh();
-}
-
 const filename = ({ size }: Options) => `re-dear-${size}.png`;
 
 /** Has to be called straight from the tap. */
@@ -183,7 +191,8 @@ export function save(): void {
   if (png) report(options, { saved: saveImage(png, filename(options)), copied: null });
 }
 
-export const captionOf = ({ items }: Options): string => buildCaption(items);
+/** It only tells of what can be seen on the letter: anything else would give away how much was left out. */
+export const captionOf = ({ items, missed }: Options): string => buildCaption(items, missed);
 
 export async function copyCaption(): Promise<void> {
   const { options, missing } = letter.get();
@@ -193,7 +202,8 @@ export async function copyCaption(): Promise<void> {
 let seen = store.getState();
 store.subscribe(() => {
   const state = store.getState();
-  const changed = (["shows", "own", "name", "design", "size"] as const).some((key) => state[key] !== seen[key]);
+  const keys = ["shows", "own", "favourites", "missed", "name", "design", "size", "amount"] as const;
+  const changed = keys.some((key) => state[key] !== seen[key]);
   seen = state;
   if (changed) refresh();
 });

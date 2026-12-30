@@ -79,12 +79,16 @@ export async function quiet(): Promise<void> {
 /** How long, in ms, number `i` of `count` waits for its turn when one tap moves them all: at most 200 ms. */
 export const turnOf = (i: number, count: number): number => i * Math.min(40, 200 / count);
 
-/** Lets an element that has just got a new place come from another one, given in px from the new one. */
-export function comeFrom(element: Element, x: number, y: number): void {
-  if (x === 0 && y === 0) return;
+/**
+ * Lets an element that has just got a new place come from another one, given in px from the new one, and from another
+ * size, given as a share of the new one.
+ */
+export function comeFrom(element: Element, x: number, y: number, size = 1): void {
+  if (x === 0 && y === 0 && size === 1) return;
   // If it is still on its way, it goes on from there.
-  const { m41, m42 } = new DOMMatrixReadOnly(getComputedStyle(element).transform);
-  element.animate([{ transform: `translate(${x + m41}px, ${y + m42}px)` }, { transform: "none" }], timing("move"));
+  const { m41, m42, a } = new DOMMatrixReadOnly(getComputedStyle(element).transform);
+  const from = `translate(${x + m41}px, ${y + m42}px) scale(${size * a})`;
+  element.animate([{ transform: from }, { transform: "none" }], timing("move"));
 }
 
 /**
@@ -95,8 +99,10 @@ export function glide(elements: Iterable<Element>, change: () => void): void {
   const before = [...elements].map((element) => ({ element, box: element.getBoundingClientRect() }));
   change();
   for (const { element, box } of before) {
-    const { left, top } = element.getBoundingClientRect();
-    comeFrom(element, box.left - left, box.top - top);
+    const { left, top, width, height } = element.getBoundingClientRect();
+    // What keeps its shape, as the letter does, grows or shrinks on its way. Anything else would be distorted.
+    const isAlike = Math.abs(box.width / width - box.height / height) < 0.01;
+    comeFrom(element, box.left - left, box.top - top, isAlike ? box.width / width : 1);
   }
 }
 

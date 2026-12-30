@@ -66,7 +66,9 @@ export function Picker() {
   }, [sections, spanning, unfolded, earlier, filters.door]);
 
   useEffect(() => {
-    void printPlaces(motifs);
+    // First those of the shows that are on: whoever comes back may open the letter at once, to choose among them.
+    const on = store.getState().shows.map((id) => motifOf(listedItem(id)));
+    void printPlaces(new Set([...on, ...own.map(({ motif }) => motif), ...motifs]));
   }, []);
 
   function filter(patch: Partial<Filters>) {

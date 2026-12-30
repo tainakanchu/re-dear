@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type MouseEvent } from "react";
 import type { PlacedStamp } from "../../art/layout.ts";
-import { imageSize } from "../../art/letter.ts";
+import { imageSize, missedPlaces } from "../../art/letter.ts";
 import { formatDate } from "../../lib/format.ts";
 import { text } from "../../text.ts";
 import { stretchFrom } from "../motion.ts";
-import { showName, takeOff } from "../shows.ts";
+import { showName } from "../shows.ts";
 import { useValue } from "../value.ts";
+import { offerFor } from "./five.ts";
 import { letter, sent, type Options } from "./letter.ts";
 import { Preview } from "./Preview.tsx";
 import type { Stage } from "./stage.ts";
@@ -19,8 +20,14 @@ interface Picked {
   room: number;
 }
 
-/** The preview, where a tap on a stamp offers to take it off. */
-export function LetterView({ onEmptyCover }: { onEmptyCover: () => void }) {
+interface LetterViewProps {
+  /** Runs what changes the page around the letter. */
+  change: (apply: () => void) => void;
+  onEmptyCover: () => void;
+}
+
+/** The preview, where a tap on a stamp or on a pale print offers to take it off. */
+export function LetterView({ change, onEmptyCover }: LetterViewProps) {
   const { options, missing } = useValue(letter);
   const stage = useRef<Stage>(null);
   const stamps = useRef<readonly PlacedStamp[]>([]);
@@ -49,13 +56,13 @@ export function LetterView({ onEmptyCover }: { onEmptyCover: () => void }) {
     const box = event.currentTarget.getBoundingClientRect();
     const x = ((event.clientX - box.left) / box.width) * width;
     const y = ((event.clientY - box.top) / box.height) * height;
-    const stamp = stampAt(stamps.current, x, y);
+    const stamp = stampAt([...missedPlaces(options), ...stamps.current], x, y);
     const room = (event.currentTarget.closest(".panel")?.clientWidth ?? box.width) / box.width;
     setPicked(stamp ? { stamp, options, room } : null);
   }
 
   const { stamp, room = 1 } = picked?.options === options ? picked : {};
-  const item = stamp && options.items.find(({ id }) => id === stamp.id);
+  const offer = stamp && offerFor(options, stamp.id);
 
   return (
     <div className="letter-view">
@@ -63,7 +70,7 @@ export function LetterView({ onEmptyCover }: { onEmptyCover: () => void }) {
         <span ref={shadow} className="letter-shadow" />
         <Preview options={options} label={text.image.previewAlt} stage={stage} moves onPlaced={remember} />
       </div>
-      {stamp && item && (
+      {stamp && offer && (
         <>
           <span
             className="picked"
@@ -77,12 +84,16 @@ export function LetterView({ onEmptyCover }: { onEmptyCover: () => void }) {
           />
           <div className="take-off" style={slipPlace(stamp, width, height, room)}>
             <span>
-              {showName(item)} {formatDate(item.date)}
+              {showName(offer.item)} {formatDate(offer.item.date)}
             </span>
             <button
               type="button"
               autoFocus
-              onClick={() => takeOff(item)}
+              onClick={() => {
+                // Even if the letter stays as it is, because the last one cannot be left out.
+                setPicked(null);
+                change(() => offer.accept(offer.item));
+              }}
               onKeyDown={(event) => {
                 if (event.key !== "Escape") return;
                 // Escape would close the whole sheet otherwise.
@@ -90,7 +101,7 @@ export function LetterView({ onEmptyCover }: { onEmptyCover: () => void }) {
                 setPicked(null);
               }}
             >
-              {text.image.takeOff}
+              {offer.label}
             </button>
           </div>
         </>

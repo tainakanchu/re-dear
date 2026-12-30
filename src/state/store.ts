@@ -1,5 +1,6 @@
 import * as z from "zod/mini";
-import { LIMITS, OWN_MOTIFS, type ImageDesign, type ImageSize, type OwnShow } from "../../shared/types.ts";
+import { LIMITS, OWN_MOTIFS, type ImageAmount, type ImageDesign, type ImageSize, type OwnShow } from "../../shared/types.ts";
+import { choiceWith } from "../lib/five.ts";
 import { checkOwnShow, truncate, type OwnShowInput } from "../lib/own.ts";
 import { NO_FILTERS, type Filters } from "../lib/picker.ts";
 import { readJson, writeJson, type StorageLike } from "../lib/storage.ts";
@@ -10,6 +11,10 @@ export interface State {
   /** Ids from the list, in the order they were put on. */
   shows: readonly string[];
   own: readonly OwnShow[];
+  /** Ids of the shows chosen by hand for a letter with five of more, in the order they were chosen. */
+  favourites: readonly string[];
+  /** Ids from the list of shows somebody could not go to. One that has been put on since does not count. */
+  missed: readonly string[];
   name: string;
   /** Album id whose era the picker starts from; null means from the beginning. */
   era: string | null;
@@ -18,6 +23,9 @@ export interface State {
   openCampus: readonly number[];
   design: ImageDesign;
   size: ImageSize;
+  amount: ImageAmount;
+  /** Ids of all shows that were there when somebody last saw the letter with only five of them on it. */
+  seen: readonly string[];
   /** Not remembered between visits. */
   filters: Filters;
 }
@@ -39,12 +47,17 @@ export interface Store {
   editOwn(id: string, input: OwnShowInput): boolean;
   /** Forgets everything. */
   clear(): void;
+  setFavourites(ids: readonly string[]): void;
+  setMissed(ids: readonly string[]): void;
   setName(name: string): void;
   setEra(era: string | null): void;
   /** Unfolds the festivals or the campus shows of a year, or folds them away. */
   toggleYear(open: "openFestivals" | "openCampus", year: number): void;
   setDesign(design: ImageDesign): void;
   setSize(size: ImageSize): void;
+  setAmount(amount: ImageAmount): void;
+  /** To be called with all of them while the letter can be seen and there are more than five. */
+  see(ids: readonly string[]): void;
   /** Changing the door also clears the area. */
   setFilters(filters: Partial<Filters>): void;
   /** Re-reads storage after another tab wrote to it. */
@@ -69,12 +82,16 @@ const savedSchema = z.object({
   v: z.literal(1),
   shows: z.catch(z.array(z.unknown()), []),
   own: z.catch(z.array(z.unknown()), []),
+  favourites: z.catch(z.array(z.string()), []),
+  missed: z.catch(z.array(z.string()), []),
   name: z.catch(z.string(), ""),
   era: z.catch(z.nullable(z.string()), null),
   openFestivals: z.catch(z.array(z.int()), []),
   openCampus: z.catch(z.array(z.int()), []),
   design: z.catch(z.enum(["stamps", "letter", "cover"]), "stamps"),
   size: z.catch(z.enum(["story", "feed"]), "story"),
+  amount: z.catch(z.enum(["five", "all"]), "five"),
+  seen: z.catch(z.array(z.string()), []),
 });
 
 function loadOwn(entries: readonly unknown[]): OwnShow[] {
@@ -108,12 +125,16 @@ export function createStore({ storage, isShow }: StoreOptions): Store {
     return {
       shows: ids.filter(isShow),
       own: loadOwn(saved?.own ?? []),
+      favourites: saved?.favourites ?? [],
+      missed: saved?.missed.filter(isShow) ?? [],
       name: truncate(saved?.name ?? "", LIMITS.name),
       era: saved?.era ?? null,
       openFestivals: saved?.openFestivals ?? [],
       openCampus: saved?.openCampus ?? [],
       design: saved?.design ?? "stamps",
       size: saved?.size ?? "story",
+      amount: saved?.amount ?? "five",
+      seen: saved?.seen ?? [],
       filters,
     };
   }
@@ -125,9 +146,8 @@ export function createStore({ storage, isShow }: StoreOptions): Store {
 
   function update(patch: Partial<State>): void {
     const next = { ...state, ...patch };
-    const { own, name, era, openFestivals, openCampus, design, size } = next;
-    const shows = [...next.shows, ...unknown];
-    writeJson(storage, STORAGE_KEY, { v: 1, shows, own, name, era, openFestivals, openCampus, design, size });
+    const { filters: _, ...remembered } = next;
+    writeJson(storage, STORAGE_KEY, { v: 1, ...remembered, shows: [...next.shows, ...unknown] });
     emit(next);
   }
 
@@ -135,10 +155,12 @@ export function createStore({ storage, isShow }: StoreOptions): Store {
 
   function setMany(ids: readonly string[], on: boolean): void {
     const wanted = new Set(ids);
-    const shows = on
-      ? [...state.shows, ...[...wanted].filter((id) => isShow(id) && !isOn(id))]
-      : state.shows.filter((id) => !wanted.has(id));
-    update({ shows });
+    if (!on) {
+      update({ shows: state.shows.filter((id) => !wanted.has(id)) });
+      return;
+    }
+    const added = [...wanted].filter((id) => isShow(id) && !isOn(id));
+    update({ shows: [...state.shows, ...added], favourites: choiceWith(added, state) });
   }
 
   return {
@@ -169,7 +191,7 @@ export function createStore({ storage, isShow }: StoreOptions): Store {
       const { value, errors } = checkOwnShow(input);
       if (errors.length > 0) return null;
       const id = ownId();
-      update({ own: [...state.own, { id, ...value }] });
+      update({ own: [...state.own, { id, ...value }], favourites: choiceWith([id], state) });
       return id;
     },
     editOwn(id, input) {
@@ -183,15 +205,21 @@ export function createStore({ storage, isShow }: StoreOptions): Store {
       update({
         shows: [],
         own: [],
+        favourites: [],
+        missed: [],
         name: "",
         era: null,
         openFestivals: [],
         openCampus: [],
         design: "stamps",
         size: "story",
+        amount: "five",
+        seen: [],
         filters: NO_FILTERS,
       });
     },
+    setFavourites: (favourites) => update({ favourites }),
+    setMissed: (missed) => update({ missed }),
     // Not cut here: symbols still being composed count for more than the characters they become.
     setName: (name) => update({ name }),
     setEra: (era) => update({ era }),
@@ -201,6 +229,10 @@ export function createStore({ storage, isShow }: StoreOptions): Store {
     },
     setDesign: (design) => update({ design }),
     setSize: (size) => update({ size }),
+    setAmount: (amount) => update({ amount }),
+    see(ids) {
+      if (ids.some((id) => !state.seen.includes(id))) update({ seen: ids });
+    },
     setFilters(patch) {
       const moved = patch.door !== undefined && patch.door !== state.filters.door;
       emit({ ...state, filters: { ...state.filters, ...(moved && { area: null }), ...patch } });

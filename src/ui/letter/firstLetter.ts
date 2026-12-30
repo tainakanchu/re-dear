@@ -31,7 +31,7 @@ export interface FirstLetter {
 export function writeFirstLetter(options: Options, width: number): FirstLetter {
   const page = PAGES[options.size];
   const [sheet, ctx] = canvasFor(page, width);
-  drawBlankSheet(ctx, page, options.siteLabel);
+  drawBlankSheet(ctx, options);
   const { greeting, thanks, closing, name, stamps } = stampLetter(ctx, options, page);
   const write = (line: typeof greeting, begin: number, duration: number): Word => ({
     writing: createWriting(line, width / WIDTH),
@@ -40,7 +40,7 @@ export function writeFirstLetter(options: Options, width: number): FirstLetter {
   });
   const words = [
     write(greeting, 1000, 800),
-    ...thanks.map((line, i) => write(line, 1700 + i * 180, 220)),
+    ...thanks.map((line, i) => write(line, 1700 + (i * 540) / thanks.length, 220)),
     write(closing, 1750, 500),
     ...name.map((line) => write(line, 2230, 200)),
   ];

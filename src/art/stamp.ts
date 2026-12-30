@@ -157,8 +157,12 @@ function caption(item: StampItem, width: number): TextShape[] {
   ]);
 }
 
-/** A picture that waits to be stuck on, like the pale prints in a stamp album. */
-const VEIL = fill("rgba(255, 255, 255, 0.86)", box(PICTURE.x - 0.5, PICTURE.y - 0.5, PICTURE.w + 1, PICTURE.h + 1));
+/** Lies over a picture that is only printed on this paper, like the pale ones in a stamp album. */
+const veil = (paper: string): PathShape => ({
+  ...fill(paper, box(PICTURE.x - 0.5, PICTURE.y - 0.5, PICTURE.w + 1, PICTURE.h + 1)),
+  opacity: 0.86,
+});
+const VEIL = veil(palette.white);
 
 const pictureOf = (motif: Motif): Shape => ({
   kind: "window",
@@ -167,15 +171,29 @@ const pictureOf = (motif: Motif): Shape => ({
   shapes: [fill(motif.ground, box(-2, -2, 104, 104)), ...motif.shapes],
 });
 
+const motifFor = ({ motif, tour }: StampItem): Motif => motifById(motif ?? tour?.motif ?? "postbox");
+
 /** The place where the first stamp will go, for a letter that has none yet. */
 export const waitingScene: Scene = {
   ...STAMP,
   shapes: [{ ...slot, width: 0.5, dash: [2.4, 2] }, pictureOf(motifs.envelope), VEIL],
 };
 
+const printEdge: PathShape = { kind: "path", d: slot.d, stroke: palette.fog, width: 0.8, dash: slot.dash };
+const printVeil = veil(palette.paper);
+
+/**
+ * A show somebody could not go to, printed on the paper of the letter. Nobody may take it for a stamp, not even from
+ * afar, so it has no paper of its own. `width` is as for a stamp.
+ */
+export function printScene(item: StampItem, width: number): Scene {
+  const words = caption(item, width).map((line) => ({ ...line, ...fonts.serif, fill: palette.grey }));
+  return { ...STAMP, shapes: [printEdge, pictureOf(motifFor(item)), printVeil, ...words] };
+}
+
 /** `width` is that of the stamp on the image, in pixels: a small one says less, in larger type. */
 export function stampScene(item: StampItem, state: StampState = "on", width = Infinity): Scene {
-  const motif = motifById(item.motif ?? item.tour?.motif ?? "postbox");
+  const motif = motifFor(item);
   const picture = pictureOf(motif);
   if (state === "slot") return { ...STAMP, shapes: [slot, picture, VEIL, ...caption(item, width)] };
   const size = Math.min(9.2, Math.max(8, (20 * STAMP.width) / width));

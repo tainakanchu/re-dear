@@ -41,6 +41,7 @@ function copyLine({ saved, copied }: Letter): string | undefined {
 export function Actions({ notice }: { notice?: ReactNode }) {
   const current = useValue(letter);
   const { options, missing, png, slow, shared, copied } = current;
+  const lines = useRef<HTMLDivElement>(null);
   const more = useRef<HTMLDivElement>(null);
   // "Save the picture first" must not leave the save button below the edge of the sheet. A second tap counts too.
   useEffect(() => {
@@ -68,11 +69,16 @@ export function Actions({ notice }: { notice?: ReactNode }) {
           aria-disabled={!film && !png}
           data-waiting={!film && waiting}
           onClick={(event) => {
-            if (isMeant("large", event)) void send();
+            if (!isMeant("large", event)) return;
+            void send();
+            // Why nothing happens stands below the button, perhaps out of sight.
+            if (!film && !png) lines.current?.scrollIntoView({ block: "nearest" });
           }}
         >
           {label}
         </button>
+      </div>
+      <div className="share-lines" ref={lines}>
         <p role="status">{shareLine(current)}</p>
         <FilmActions large={large} />
       </div>

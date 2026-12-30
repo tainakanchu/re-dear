@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
+import type { ImageSize } from "../../../shared/types.ts";
 import { drawEnvelope, moveEnvelope } from "../../../src/art/envelope.ts";
 import { between, landing, restingPose, type StampPose } from "../../../src/art/landing.ts";
-import { drawBlankSheet, PAGES, type Page } from "../../../src/art/letter.ts";
+import { drawBlankSheet, PAGES, type LetterOptions, type Page } from "../../../src/art/letter.ts";
 import { letterText } from "../../../src/art/messages.ts";
 import { Recorder } from "./fixtures.ts";
 
@@ -11,28 +12,30 @@ class Paper extends Recorder {
   transform() {}
 }
 
-const SIZES = Object.entries(PAGES);
+const SIZES = Object.entries(PAGES) as [ImageSize, Page][];
+
+const letter = (size: ImageSize): LetterOptions => ({ items: [], name: "", design: "stamps", size, siteLabel: "example.org" });
 
 /** Where the small print of the sheet is drawn. */
-function smallPrint(page: Page, state: { flap: number; out: number }, away = 0): { left: number; y: number } {
+function smallPrint(size: ImageSize, state: { flap: number; out: number }, away = 0): { left: number; y: number } {
   const paper = new Paper();
   const ctx = paper.context;
-  moveEnvelope(ctx, page, away);
-  drawEnvelope(ctx, page, state, () => drawBlankSheet(ctx, page, "example.org"));
+  moveEnvelope(ctx, PAGES[size], away);
+  drawEnvelope(ctx, PAGES[size], state, () => drawBlankSheet(ctx, letter(size)));
   const { left, y } = paper.written.find(({ text }) => text === letterText.footer.page)!;
   return { left, y };
 }
 
-describe.each(SIZES)("the envelope of a %s", (_, page) => {
+describe.each(SIZES)("the envelope of a %s", (size, page) => {
   it("leaves the sheet where the picture has it when it is all the way out", () => {
     const paper = new Paper();
-    drawBlankSheet(paper.context, page, "example.org");
+    drawBlankSheet(paper.context, letter(size));
     const { left, y } = paper.written.find(({ text }) => text === letterText.footer.page)!;
-    expect(smallPrint(page, { flap: 1, out: 1 })).toEqual({ left, y });
+    expect(smallPrint(size, { flap: 1, out: 1 })).toEqual({ left, y });
   });
 
   it("holds the sheet, which comes out steadily", () => {
-    const heights = [0, 0.25, 0.5, 0.75, 1].map((out) => smallPrint(page, { flap: 1, out }).y);
+    const heights = [0, 0.25, 0.5, 0.75, 1].map((out) => smallPrint(size, { flap: 1, out }).y);
     expect(heights).toEqual([...heights].sort((a, b) => b - a));
     // The upper edge of the sheet starts between the fold and the lower edge of the picture.
     const edge = page.paper.y + heights[0]! - heights.at(-1)!;
@@ -41,8 +44,8 @@ describe.each(SIZES)("the envelope of a %s", (_, page) => {
   });
 
   it("lies in the middle, with room for the open flap, before it moves to the lower edge", () => {
-    const rest = smallPrint(page, { flap: 1, out: 0 }).y;
-    const middle = smallPrint(page, { flap: 1, out: 0 }, 1).y;
+    const rest = smallPrint(size, { flap: 1, out: 0 }).y;
+    const middle = smallPrint(size, { flap: 1, out: 0 }, 1).y;
     const fold = page.pocket[0] + middle - rest;
     expect(fold).toBeGreaterThan(480);
     expect(fold).toBeLessThan(page.height * 0.45);

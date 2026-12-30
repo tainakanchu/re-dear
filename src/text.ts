@@ -2,7 +2,7 @@
  * Every string on the page; the image has its own in src/art.
  * None of them counts or ranks what a person has been to: fans are not to be compared.
  */
-import { LIMITS, type ImageDesign, type ImageSize } from "../shared/types.ts";
+import { LIMITS, type ImageAmount, type ImageDesign, type ImageSize } from "../shared/types.ts";
 import type { OwnShowError } from "./lib/own.ts";
 import type { Door } from "./lib/picker.ts";
 
@@ -85,6 +85,9 @@ export const text = {
     removed: (name: string, date: string) => `${name} ${date} 已移除`,
     tourStamped: (tour: string) => `${tour} 的場次已加入`,
     tourRemoved: (tour: string) => `${tour} 的場次已移除`,
+    exchanged: (name: string, date: string) => `${name} ${date} 已換下`,
+    leftOut: (name: string, date: string) => `${name} ${date} 先不放`,
+    lastOne: "信裡至少放一場。",
     undo: "復原",
   },
   image: {
@@ -94,13 +97,20 @@ export const text = {
     empty: "先選一個場次。",
     tapHint: "點圖上的場次可以移除。",
     takeOff: "移除",
+    /** Off the letter, where it holds five of more; it stays selected. */
+    leaveOut: "不放這場",
     designLabel: "樣式",
     designs: { stamps: "拼貼", letter: "信紙", cover: "封面" } satisfies Record<ImageDesign, string>,
+    amountLabel: "場次",
+    amounts: { five: "五場", all: "全部" } satisfies Record<ImageAmount, string>,
     sizeLabel: "尺寸",
     sizes: { story: "限時動態 9:16", feed: "貼文 4:5" } satisfies Record<ImageSize, string>,
     nameLabel: "署名",
     namePlaceholder: "你的暱稱",
-    coverStamps: "封面放得下六場，選你想放的。",
+    chooser: "信裡放五場，挑你最喜歡的。",
+    missed: "沒去到的場次",
+    keepPlace: "留個位子",
+    noPlaceLeft: "位子滿了",
     choosePhoto: "選一張照片",
     changePhoto: "換一張",
     removePhoto: "拿掉照片",
@@ -110,6 +120,8 @@ export const text = {
     rendering: "製作中",
     renderFailed: "圖片沒有做成功，請重新整理頁面，選好的場次會留著。",
     share: "分享圖片",
+    /** On the button that shares, until somebody has seen which five it would send. */
+    pickFive: "挑五場",
     shareWhere: "可以傳到 Instagram、Threads、LINE。",
     saveFirst: "先把圖片存下來，再打開 Instagram，從相簿選這張圖。",
     insideApp: "在這裡沒辦法分享圖片，也可能存不了。往下滑有大圖，直接截圖就好。",
@@ -145,6 +157,7 @@ export const text = {
   },
   caption: {
     thanks: "謝謝甜約翰，陪我們走過最初的十年。下一個十年，也請多多指教。",
+    missed: "也留個位子給沒去到的：",
     yearLine: (year: number, cities: readonly string[]) => (cities.length === 0 ? `${year}` : `${year} ${cities.join("、")}`),
   },
   footer: {

@@ -22,9 +22,9 @@ export const nights = (count: number): StampItem[] =>
     return { ...night, name: title, tour: { title, short: "Two-way Street", kind: "oneman", motif: "car" } };
   }).sort((a, b) => a.date.localeCompare(b.date));
 
-/** Chinese characters are square; Latin letters are taken as wide ones. */
+/** Chinese characters are square, the longest dash is three of them wide; Latin letters are taken as wide ones. */
 export const widthOf = (text: string, size: number, latin = 0.62): number =>
-  [...text].reduce((sum, char) => sum + (char.codePointAt(0)! > 0x2e7f ? size : size * latin), 0);
+  [...text].reduce((sum, char) => sum + (char === "⸻" ? 3 : char.codePointAt(0)! > 0x2e7f ? 1 : latin) * size, 0);
 
 export const measure = (text: string, _font: Font, size: number): number => widthOf(text, size);
 
@@ -36,6 +36,7 @@ export interface Written {
   y: number;
   size: number;
   family: string;
+  color: string;
 }
 
 type Matrix = [number, number, number, number, number, number];
@@ -95,6 +96,7 @@ export class Recorder {
       y: b * x + d * y + f,
       size: this.#size() * scale,
       family: this.font.replace(/^\d+ [\d.]+px /, ""),
+      color: this.fillStyle,
     });
   }
   drawImage() {

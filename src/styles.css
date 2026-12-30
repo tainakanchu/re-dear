@@ -188,15 +188,17 @@ label,
 .cover-how,
 .problem,
 .picker-head > p,
-.share > p,
+.chooser > p,
+.share-lines > p,
 .more p,
-.finished figcaption {
+.finished figcaption,
+.quiet p {
   overflow-wrap: anywhere;
   word-break: keep-all;
 }
 
 /* What people type may be one long word. */
-:is(.own-show, .quiet) p,
+.own-show p,
 .take-off {
   overflow-wrap: anywhere;
 }
@@ -950,8 +952,7 @@ textarea:focus-visible {
 }
 
 .stamps,
-.single,
-.cover-stamps > div {
+.single {
   display: grid;
   /* However large the text, a date has room: ch, the width of a figure in this font, grows with it. */
   grid-template-columns: repeat(auto-fill, minmax(max(72px, 8ch), 1fr));
@@ -1390,6 +1391,7 @@ textarea:focus-visible {
 .quiet p {
   padding: 8px 0;
   line-height: 1.4;
+  text-wrap: balance;
 }
 
 .quiet button {
@@ -1415,11 +1417,16 @@ textarea:focus-visible {
 /* The letter with everything that can be done with it: the settings beside it, the rest below */
 
 .panel {
+  /* From what is on the paper to its edge, and from one part to the next. */
+  --edge: 8px;
+  --gap: 16px;
+
   display: grid;
-  gap: 16px;
+  gap: var(--gap);
 }
 
-.panel :is(.photo, .cover-stamps, .share, .more, .finished) {
+.panel > :is(.photo, .chooser, .missed, .finished),
+.actions > * {
   grid-column: 1 / -1;
 }
 
@@ -1429,6 +1436,8 @@ textarea:focus-visible {
   align-self: start;
   justify-self: center;
   width: 100%;
+  /* It grows from its upper left corner. */
+  transform-origin: 0 0;
 }
 
 .letter-paper {
@@ -1474,6 +1483,7 @@ textarea:focus-visible {
   flex: none;
   min-width: 56px;
   min-height: 48px;
+  padding: 0 10px;
   font: 700 16px/1 var(--sans);
   text-align: center;
   text-decoration: underline;
@@ -1486,17 +1496,17 @@ textarea:focus-visible {
   align-content: start;
 }
 
-/* There is room beside the letter: the options stand one below the other. */
-:is(.settings, .side .designs) .switch {
+/* There is room beside the letter: long options stand one below the other. */
+:is(.sizes, .side .designs) .switch {
   grid-auto-rows: 1fr;
   grid-auto-flow: row;
 }
 
-:is(.settings, .side .designs) .switch label + label {
+:is(.sizes, .side .designs) .switch label + label {
   box-shadow: 0 -1px var(--mist);
 }
 
-:is(.settings, .side .designs) .switch-mark {
+:is(.sizes, .side .designs) .switch-mark {
   grid-row: var(--at) / span 1;
   grid-column: auto;
 }
@@ -1516,22 +1526,69 @@ textarea:focus-visible {
   width: 100%;
 }
 
+/* As wide as the other settings. */
+.settings .photo {
+  column-gap: 12px;
+}
+
+.settings .photo .button {
+  flex: 1;
+  padding: 0 8px;
+}
+
 :root:not([data-pressed]) .photo .button:focus-within {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
 }
 
-.cover-stamps {
+.chooser {
+  position: relative;
   min-width: 0;
+  /* It lies over the letter while that makes room for it. */
+  background: var(--paper);
 }
 
-/* As many rows as it takes for all that are on the cover, and the beginning of the next one. */
-.cover-stamps > div {
+/* What has been exchanged is said in the place of the line above the stamps, so that none of them is covered. */
+.chooser .quiet {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: calc(100% - 1.7em - 4px);
+  left: 0;
+  transition: opacity var(--time-put-on) var(--ease-paper);
+}
+
+.chooser .quiet[data-away="true"] {
+  opacity: 0;
+  translate: none;
+  transition:
+    opacity var(--time-press) var(--ease-leave),
+    visibility 0s var(--time-press);
+}
+
+/* A row that goes on to the side, so that the letter can be seen together with what is chosen for it. On every phone there
+   is a stamp at the edge that is only seen in part. */
+.chooser-row {
+  display: grid;
+  grid-auto-columns: clamp(max(90px, 10ch), 26%, 110px);
+  grid-auto-flow: column;
   gap: 8px;
-  max-height: 250px;
-  margin: 0 -8px;
-  padding: 8px 8px 12px;
-  overflow-y: auto;
+  margin: 0 calc(-1 * var(--edge));
+  padding: 8px var(--edge);
+  overflow: auto hidden;
+  /* At its end a swipe must not go on as a step back in the browser. */
+  overscroll-behavior-x: contain;
+  font-family: var(--serif);
+}
+
+/* Here names are written out, over the lower end of the picture if they take two or three lines. */
+.chooser .stamp-title {
+  max-height: max(3.4em, 5.8ch);
+  margin: 0 5px 0 -2px;
+  padding: 0.1em 0 0 2px;
+  background: var(--white);
+  font-size: 14px;
+  white-space: normal;
 }
 
 /* Lets the share button stay in view inside the scrolling panel. */
@@ -1543,19 +1600,29 @@ textarea:focus-visible {
   position: sticky;
   z-index: 2;
   bottom: 0;
-  margin: 0 -8px;
-  padding: 8px;
+  margin: 0 calc(-1 * var(--edge));
+  padding: 8px var(--edge);
   background: var(--paper);
   /* Otherwise Chromium draws a hairline at its edge where the pixels of the page are not whole ones of the screen. */
-  will-change: transform;
+  box-shadow: 0 0 0 1px var(--paper);
 }
 
 .share > .button {
   width: 100%;
 }
 
+/* What is said about the button belongs right below it. In a low window that is out of sight until somebody scrolls:
+   there the letter and what is chosen for it need the room. */
+.share-lines {
+  margin-top: calc(-2px - var(--gap));
+}
+
+.share-lines > p {
+  font-size: 14px;
+}
+
 /* Clear of the share button when they get the focus. */
-.panel :is(button, input):not(.share *) {
+.panel :is(button, input, select):not(.share *) {
   scroll-margin-bottom: 110px;
 }
 
@@ -1564,9 +1631,9 @@ textarea:focus-visible {
 
   position: absolute;
   z-index: -2;
-  right: 0;
+  right: calc(var(--edge) - 8px);
   bottom: 100%;
-  left: 0;
+  left: calc(var(--edge) - 8px);
 }
 
 /* The bar above comes out from behind this. */
@@ -1576,11 +1643,6 @@ textarea:focus-visible {
   inset: 0;
   background: var(--paper);
   content: "";
-}
-
-.share > p {
-  margin-top: 6px;
-  font-size: 14px;
 }
 
 .more {
@@ -1626,10 +1688,13 @@ textarea:focus-visible {
     position: sticky;
     top: var(--frame);
     align-self: start;
+    /* Over the row with the search field, which goes on as far as the first of the stamps to choose from. */
+    z-index: 3;
     max-height: calc(100vh - 2 * var(--frame));
     margin: 0 -8px;
     padding: 0 8px;
-    overflow-y: auto;
+    /* Not to the side, where something can reach over the edge while it moves. */
+    overflow: hidden auto;
   }
 
   .side h2 {
@@ -1640,6 +1705,13 @@ textarea:focus-visible {
   .side .panel {
     grid-template: auto 1fr / minmax(0, 1fr) 148px;
     column-gap: 20px;
+  }
+
+  /* Whoever can choose sees what there is to choose from. */
+  .side .panel[data-choice="true"] {
+    --letter: calc((100vh - 2 * var(--frame) - 320px) * 0.5625);
+
+    grid-template-columns: clamp(160px, var(--letter), 100% - 168px) minmax(0, 1fr);
   }
 
   .side .letter-view {
@@ -1812,23 +1884,42 @@ textarea:focus-visible {
 .letter-dialog-paper {
   height: 100%;
   padding: 4px 16px 0;
-  overflow-y: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
   background: var(--paper);
 }
 
 /* The letter is as large as it can be with everything around it in sight: the settings beside it, the rest below. */
 .letter-dialog .panel {
+  --edge: 16px;
+  --gap: 12px;
   --rest: 258px;
+  --least: 180px;
   --letter: calc((100dvh - var(--top) - var(--bottom) - var(--rest)) * 0.5625);
 
-  grid-template-columns: min(100% - 120px, max(180px, var(--letter))) minmax(0, 1fr);
-  column-gap: 12px;
+  /* The settings keep a column that grows with the text, as long as the letter stays large enough to be tapped on. */
+  grid-template-columns: clamp(130px, max(var(--least), var(--letter)), 100% - max(120px, 12ch)) minmax(0, 1fr);
 }
 
 /* The button for the photo comes first of all. */
-.letter-dialog .panel:has(.photo) {
+.letter-dialog .panel:has(> .photo) {
   --rest: 282px;
+}
+
+/* Whoever can choose sees what there is to choose from. */
+.letter-dialog .panel[data-choice="true"] {
+  --rest: 430px;
+  --least: 160px;
+}
+
+.letter-dialog .panel[data-choice="true"][data-low="true"] {
+  --least: 130px;
+}
+
+/* In a low window the settings do without the names that they explain by themselves. */
+.panel[data-low="true"] :is(.settings > :not(.missed), .side .designs) > .field-label {
+  position: absolute;
+  clip-path: inset(50%);
 }
 
 .letter-dialog .designs {
@@ -1836,7 +1927,9 @@ textarea:focus-visible {
 }
 
 .letter-dialog .settings {
+  gap: 12px;
   font-size: 15px;
+  line-height: 1.5;
 }
 
 .letter-dialog .settings .choice label > span {
@@ -1865,15 +1958,15 @@ textarea:focus-visible {
 /* The film of the letter */
 
 /* When the film is ready, its line takes the place of the one about the picture and leaves it its room: nothing moves. */
-.share:has(.film) {
+.share-lines:has(.film) {
   display: grid;
 }
 
-.share:has(.film) > p {
-  grid-area: 2 / 1;
+.share-lines:has(.film) > p {
+  grid-area: 1 / 1;
 }
 
-.share > p:has(+ p:not(:empty)) {
+.share-lines > p:has(+ p:not(:empty)) {
   visibility: hidden;
 }
 
@@ -1895,10 +1988,6 @@ textarea:focus-visible {
 .film p {
   font-size: 14px;
   line-height: 1.5;
-}
-
-.panel:has(.film) :is(button, input):not(.share *) {
-  scroll-margin-bottom: 154px;
 }
 
 /* On a film there are no stamps to take off. */
@@ -1991,7 +2080,7 @@ textarea:focus-visible {
     --notice: 0px;
   }
 
-  .quiet:not(.share *) {
+  .quiet:not(.panel *) {
     --over: calc(2px + env(safe-area-inset-bottom));
 
     z-index: 6;
@@ -2001,23 +2090,29 @@ textarea:focus-visible {
     font-size: 14px;
   }
 
-  .quiet:not(.share *) p {
+  .quiet:not(.panel *) p {
     padding: 0;
   }
 
   .letter-dialog .panel {
     --letter: calc((100dvh - var(--top) - var(--bottom) - 60px) * 0.5625);
 
-    grid-template: auto 1fr / max(120px, var(--letter)) minmax(0, 1fr) minmax(0, 1fr);
-    gap: 12px 20px;
+    /* The rows are those of the last column. What it leaves empty goes into a row by itself. */
+    grid-template: repeat(5, auto) 1fr / max(120px, var(--letter)) minmax(0, 1fr) minmax(0, 1fr);
+    grid-auto-flow: dense;
+    gap: var(--gap) 20px;
   }
 
   .letter-dialog .letter-view {
-    grid-area: 1 / 1 / span 2;
+    grid-area: 1 / 1 / span 6;
   }
 
-  .letter-dialog :is(.designs, .settings) {
+  .letter-dialog .designs {
     grid-column: 2;
+  }
+
+  .letter-dialog .settings {
+    grid-area: 2 / 2 / span 5;
   }
 
   .letter-dialog .settings > :is(div, label) {
@@ -2031,10 +2126,16 @@ textarea:focus-visible {
     margin: 0;
   }
 
-  .letter-dialog .actions {
-    display: block;
-    grid-area: 1 / 3 / span 2;
+  /* The share button comes first here, and right below it what there is to choose from and what is said about that. */
+  .letter-dialog .share {
+    z-index: 0;
+    grid-row: 1;
     margin-top: -8px;
+  }
+
+  .letter-dialog .panel > :is(.chooser, .missed),
+  .letter-dialog .actions > * {
+    grid-column: 3;
   }
 }
 

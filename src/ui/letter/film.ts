@@ -71,7 +71,7 @@ let work: AbortController | undefined;
 /** What the film shows. */
 let content = "";
 
-const contentOf = ({ items, name, design, size }: Options) => JSON.stringify([items, name, design, size]);
+const contentOf = ({ items, missed, name, design, size }: Options) => JSON.stringify([items, missed, name, design, size]);
 
 /** Calls off what is being made, or puts away what was made. */
 export function dropFilm(): void {

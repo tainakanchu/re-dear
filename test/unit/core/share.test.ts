@@ -19,6 +19,15 @@ describe("caption", () => {
     );
   });
 
+  it("names the shows somebody could not go to apart from the others", () => {
+    const missed = [item("2022-04-09", { city: "台北", name: "Search by a Kiss" })];
+    expect(buildCaption([item("2018-03-17")], missed).split("\n\n").slice(1)).toEqual([
+      "2018.03.17 高雄 In Mind",
+      "也留個位子給沒去到的：\n2022.04.09 台北 Search by a Kiss",
+      "#甜約翰 #SweetJohn",
+    ]);
+  });
+
   it("lists cities per year, without counts, when the list is too long", () => {
     const items = Array.from({ length: 200 }, (_, i) =>
       item(i < 80 ? "2023-01-01" : "2018-03-17", { city: i % 2 ? "高雄" : "台北" }),

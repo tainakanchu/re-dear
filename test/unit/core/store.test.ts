@@ -21,10 +21,15 @@ describe("store", () => {
     store.toggleYear("openCampus", 2019);
     store.setDesign("letter");
     store.setSize("feed");
+    store.setFavourites(["b"]);
+    store.setMissed(["c"]);
+    store.setAmount("all");
+    store.see(["b", "a"]);
     store.setFilters({ query: "tai" });
     const reopened = open(storage).getState();
     expect(reopened).toEqual({ ...store.getState(), name: "甜".repeat(20), filters: { query: "", door: "tw", area: null, onlySelected: false } });
     expect([reopened.shows, reopened.design, reopened.size]).toEqual([["b", "a"], "letter", "feed"]);
+    expect(reopened).toMatchObject({ favourites: ["b"], missed: ["c"], amount: "all", seen: ["b", "a"] });
     // Cut when read back, not while it is typed: symbols still being composed take more room.
     expect([store.getState().name.length, reopened.name.length]).toEqual([30, 20]);
     store.toggle("b");
@@ -101,9 +106,11 @@ describe("store", () => {
       { id: "a", date: "2019-05-04", title: "x" },
       null,
     ];
-    storage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, name: 5, design: "neon", shows: ["a", 7, "a", "b"], own }));
+    const damaged = { name: 5, design: "neon", shows: ["a", 7, "a", "b"], own, favourites: "a", missed: [7], amount: 5 };
+    storage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, ...damaged, seen: "a" }));
     const state = open(storage).getState();
     expect([state.shows, state.name, state.design]).toEqual([["a", "b"], "", "stamps"]);
+    expect(state).toMatchObject({ favourites: [], missed: [], amount: "five", seen: [] });
     expect(state.own).toEqual([{ id: "own-1", date: "2019-05-04", title: "甜".repeat(24), city: "", motif: "postbox" }]);
 
     const fail = () => {
@@ -116,19 +123,22 @@ describe("store", () => {
 
   it("hides unknown ids but only erases them on clear", () => {
     const storage = memoryStorage();
-    storage.setItem(STORAGE_KEY, '{"v":1,"shows":["future"]}');
+    storage.setItem(STORAGE_KEY, '{"v":1,"shows":["future"],"missed":["future"]}');
     const store = open(storage);
     store.toggle("a");
-    expect(store.getState().shows).toEqual(["a"]);
+    expect(store.getState()).toMatchObject({ shows: ["a"], missed: [] });
     expect(storage.getItem(STORAGE_KEY)).toContain("future");
     store.addOwn(campus);
     store.setName("n");
     store.toggleYear("openFestivals", 2023);
     store.toggleYear("openCampus", 2019);
+    store.setFavourites(["a"]);
+    store.setMissed(["b"]);
+    store.setAmount("all");
+    store.see(["a"]);
     store.clear();
     expect(storage.getItem(STORAGE_KEY)).not.toContain("future");
-    const { shows, own, name, openFestivals, openCampus } = open(storage).getState();
-    expect([shows, own, name, openFestivals, openCampus]).toEqual([[], [], "", [], []]);
+    expect(open(storage).getState()).toEqual(open().getState());
   });
 
   it("keeps the open years of campus shows apart, where a page that does not know them reads the others", () => {
