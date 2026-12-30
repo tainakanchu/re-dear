@@ -8,7 +8,7 @@ import { captionOf, copyCaption, letter, save, share, type Letter } from "./lett
 
 const { image } = text;
 
-const saveFirst = isInsideApp() ? text.cover.insideApp : image.saveFirst;
+const saveFirst = isInsideApp() ? image.insideApp : image.saveFirst;
 
 const shareNotes: Partial<Record<ShareResult, string>> = {
   "save-first": saveFirst,

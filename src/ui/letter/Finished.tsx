@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { imageSize } from "../../art/letter.ts";
+import { isInsideApp } from "../../share/image.ts";
 import { text } from "../../text.ts";
 import { useValue } from "../value.ts";
 import { letter } from "./letter.ts";
@@ -30,7 +31,7 @@ export function Finished() {
   if (missing || !src) return null;
   return (
     <figure ref={figure} className="finished" data-old={png === null}>
-      <figcaption>{text.image.longPress}</figcaption>
+      <figcaption>{isInsideApp() ? text.image.longPressInApp : text.image.longPress}</figcaption>
       <img src={src} alt={text.image.previewAlt} {...imageSize(options.size)} />
     </figure>
   );

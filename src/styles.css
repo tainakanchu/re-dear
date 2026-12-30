@@ -186,9 +186,11 @@ label,
 
 /* Short lines break after punctuation instead of inside a word. */
 .cover-how,
+.problem,
 .picker-head > p,
 .share > p,
-.more p {
+.more p,
+.finished figcaption {
   overflow-wrap: anywhere;
   word-break: keep-all;
 }
@@ -545,11 +547,14 @@ textarea:focus-visible {
     --height: max(560px, calc(100svh - 2 * var(--frame)));
 
     grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+    /* The words must not reach into the notice above them. */
+    height: auto;
+    min-height: var(--height);
   }
 
   .cover-words {
     align-self: end;
-    padding: 0 24px clamp(32px, 6svh, 72px) var(--edge);
+    padding: 20px 24px clamp(32px, 6svh, 72px) var(--edge);
   }
 
   .cover-title {
