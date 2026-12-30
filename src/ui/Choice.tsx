@@ -32,6 +32,8 @@ export function Choice<T extends string>(props: ChoiceProps<T>) {
               name={name}
               value={option.value}
               checked={option.value === value}
+              // Otherwise some browsers restore the choice when somebody comes back, and the page does not know.
+              autoComplete="off"
               onChange={() => onChange(option.value)}
             />
             <span>{option.label}</span>
