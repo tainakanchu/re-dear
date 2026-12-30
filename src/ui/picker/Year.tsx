@@ -9,13 +9,15 @@ interface YearProps {
   group: YearGroup;
 }
 
-export const Year = memo(function Year({ id, group }: YearProps) {
+export const Year = memo(function Year({ id, group: { year, tours, rows } }: YearProps) {
   return (
     <section className="year" id={id}>
-      <h3 id={`${id}-heading`} tabIndex={-1}>
-        {group.year}
-      </h3>
-      {group.tours.map((sheet) => {
+      {year !== null && (
+        <h3 id={`${id}-heading`} tabIndex={-1}>
+          {year}
+        </h3>
+      )}
+      {tours.map((sheet) => {
         // By all its stops: a tour does not turn into a single show because a search hides the others.
         const [only, ...others] = sheet.stops;
         return only && others.length === 0 ? (
@@ -24,9 +26,7 @@ export const Year = memo(function Year({ id, group }: YearProps) {
           <Sheet key={sheet.key} sheet={sheet} />
         );
       })}
-      {group.rows.map((rows) => (
-        <Rows key={rows.category} year={group.year} group={rows} />
-      ))}
+      {year !== null && rows.map((group) => <Rows key={group.category} year={year} group={group} />)}
     </section>
   );
 });

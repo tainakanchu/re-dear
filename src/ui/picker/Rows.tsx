@@ -31,7 +31,7 @@ export const Rows = memo(function Rows({ year, group: { category, shows, alwaysO
   // People know a festival by its name, and a campus show by the school.
   const names = new Set(shows.map((show) => schoolOf(show) ?? showName(listedItem(show.id))));
   return (
-    <section className="rows">
+    <section className="rows" data-folds={!alwaysOpen}>
       <h4>
         {alwaysOpen ? (
           heading

@@ -16,8 +16,6 @@ export interface State {
   /** Ids from the list of shows somebody could not go to. One that has been put on since does not count. */
   missed: readonly string[];
   name: string;
-  /** Album id whose era the picker starts from; null means from the beginning. */
-  era: string | null;
   /** The years whose festivals are unfolded, and those whose campus shows are. */
   openFestivals: readonly number[];
   openCampus: readonly number[];
@@ -50,7 +48,6 @@ export interface Store {
   setFavourites(ids: readonly string[]): void;
   setMissed(ids: readonly string[]): void;
   setName(name: string): void;
-  setEra(era: string | null): void;
   /** Unfolds the festivals or the campus shows of a year, or folds them away. */
   toggleYear(open: "openFestivals" | "openCampus", year: number): void;
   setDesign(design: ImageDesign): void;
@@ -58,7 +55,6 @@ export interface Store {
   setAmount(amount: ImageAmount): void;
   /** To be called with all of them while the letter can be seen and there are more than five. */
   see(ids: readonly string[]): void;
-  /** Changing the door also clears the area. */
   setFilters(filters: Partial<Filters>): void;
   /** Re-reads storage after another tab wrote to it. */
   reload(): void;
@@ -85,7 +81,6 @@ const savedSchema = z.object({
   favourites: z.catch(z.array(z.string()), []),
   missed: z.catch(z.array(z.string()), []),
   name: z.catch(z.string(), ""),
-  era: z.catch(z.nullable(z.string()), null),
   openFestivals: z.catch(z.array(z.int()), []),
   openCampus: z.catch(z.array(z.int()), []),
   design: z.catch(z.enum(["stamps", "letter", "cover"]), "stamps"),
@@ -128,7 +123,6 @@ export function createStore({ storage, isShow }: StoreOptions): Store {
       favourites: saved?.favourites ?? [],
       missed: saved?.missed.filter(isShow) ?? [],
       name: truncate(saved?.name ?? "", LIMITS.name),
-      era: saved?.era ?? null,
       openFestivals: saved?.openFestivals ?? [],
       openCampus: saved?.openCampus ?? [],
       design: saved?.design ?? "stamps",
@@ -208,7 +202,6 @@ export function createStore({ storage, isShow }: StoreOptions): Store {
         favourites: [],
         missed: [],
         name: "",
-        era: null,
         openFestivals: [],
         openCampus: [],
         design: "stamps",
@@ -222,7 +215,6 @@ export function createStore({ storage, isShow }: StoreOptions): Store {
     setMissed: (missed) => update({ missed }),
     // Not cut here: symbols still being composed count for more than the characters they become.
     setName: (name) => update({ name }),
-    setEra: (era) => update({ era }),
     toggleYear(open, year) {
       const years = state[open].includes(year) ? state[open].filter((other) => other !== year) : [...state[open], year];
       update(open === "openCampus" ? { openCampus: years } : { openFestivals: years });
@@ -233,10 +225,7 @@ export function createStore({ storage, isShow }: StoreOptions): Store {
     see(ids) {
       if (ids.some((id) => !state.seen.includes(id))) update({ seen: ids });
     },
-    setFilters(patch) {
-      const moved = patch.door !== undefined && patch.door !== state.filters.door;
-      emit({ ...state, filters: { ...state.filters, ...(moved && { area: null }), ...patch } });
-    },
+    setFilters: (patch) => emit({ ...state, filters: { ...state.filters, ...patch } }),
     reload: () => emit(load(state.filters)),
   };
 }

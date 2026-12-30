@@ -3,7 +3,7 @@ import { useStay } from "../useStay.ts";
 import { unfold } from "./unfold.ts";
 
 interface FoldProps {
-  id?: string;
+  id: string;
   open: boolean;
   children: ReactNode;
 }

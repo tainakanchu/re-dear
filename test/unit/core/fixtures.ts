@@ -1,4 +1,4 @@
-import type { Album, Show, Tour } from "../../../shared/types.ts";
+import type { Show, Tour } from "../../../shared/types.ts";
 
 export function show(date: string, tour: string, city: string, extra: Partial<Show> = {}): Show {
   return {
@@ -15,17 +15,11 @@ export function show(date: string, tour: string, city: string, extra: Partial<Sh
   };
 }
 
-export const albums: Album[] = [
-  { id: "a1", title: "First", year: 2017 },
-  { id: "a2", title: "Second", year: 2022 },
-];
-export const albumById = new Map(albums.map((album) => [album.id, album]));
-
 const tours: Tour[] = [
-  { id: "winter", title: "Winter Walk", album: "a1", motif: "m", kind: "oneman" },
-  { id: "spring", title: "Spring", album: "a2", motif: "m", kind: "oneman" },
-  { id: "fest", title: "音樂祭", album: null, motif: "m", kind: "festival" },
-  { id: "campus", title: "校園場", album: null, motif: "m", kind: "campus" },
+  { id: "winter", title: "Winter Walk", motif: "m", kind: "oneman" },
+  { id: "spring", title: "Spring", motif: "m", kind: "oneman" },
+  { id: "fest", title: "音樂祭", motif: "m", kind: "festival" },
+  { id: "campus", title: "校園場", motif: "m", kind: "campus" },
 ];
 export const tourById = new Map(tours.map((tour) => [tour.id, tour]));
 

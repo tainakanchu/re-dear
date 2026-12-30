@@ -1,50 +1,31 @@
-import { useMemo, useState } from "react";
-import { shows } from "../../../shared/data.ts";
-import { doorAreas, type Filters } from "../../lib/picker.ts";
+import { useState, type Ref } from "react";
+import type { Filters } from "../../lib/picker.ts";
 import { text } from "../../text.ts";
-import { Choice } from "../Choice.tsx";
 import { Icon } from "../icons.tsx";
 import { leaveOnEnter } from "../press.ts";
 
 interface ToolsProps {
+  ref: Ref<HTMLDivElement>;
   filters: Filters;
-  spanning: boolean;
   onFilter: (filters: Partial<Filters>) => void;
 }
 
 const { picker } = text;
 
-/** Search and "only selected", which stay at the top while the list scrolls, and the areas, which do not. */
-export function Tools({ filters, spanning, onFilter }: ToolsProps) {
-  const { query, door, area, onlySelected } = filters;
-  const areas = useMemo(
-    () => [{ value: "", label: picker.allAreas }, ...doorAreas(shows, door).map((value) => ({ value, label: value }))],
-    [door],
-  );
+/** Search and "only selected", which look everywhere and stay at the top while the list scrolls. */
+export function Tools({ ref, filters: { query, onlySelected }, onFilter }: ToolsProps) {
   return (
-    <>
-      <div className="tools">
-        <Search query={query} onSearch={(next) => onFilter({ query: next })} />
-        <button
-          type="button"
-          className="only"
-          aria-pressed={onlySelected}
-          onClick={() => onFilter({ onlySelected: !onlySelected })}
-        >
-          {picker.onlySelected}
-        </button>
-      </div>
-      {!spanning && (
-        <Choice
-          className="areas"
-          label={picker.areaLabel}
-          quietLabel
-          options={areas}
-          value={area ?? ""}
-          onChange={(value) => onFilter({ area: value || null })}
-        />
-      )}
-    </>
+    <div ref={ref} className="tools">
+      <Search query={query} onSearch={(next) => onFilter({ query: next })} />
+      <button
+        type="button"
+        className="only"
+        aria-pressed={onlySelected}
+        onClick={() => onFilter({ onlySelected: !onlySelected })}
+      >
+        {picker.onlySelected}
+      </button>
+    </div>
   );
 }
 

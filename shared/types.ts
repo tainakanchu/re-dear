@@ -46,16 +46,8 @@ export interface Tour {
   /** For the stamps, where the title is too long for two lines. */
   short?: string;
   subtitle?: string;
-  /** Album era, id from albums.json. */
-  album: string | null;
   motif: string;
   kind: Category;
-}
-
-export interface Album {
-  id: string;
-  title: string;
-  year: number;
 }
 
 /** Lengths are in code points. */

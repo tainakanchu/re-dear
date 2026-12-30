@@ -33,19 +33,18 @@
   --time-page: 600ms;
 
   /* Heights of what stays in view while the list scrolls, and of what the quiet bar covers for a moment. */
+  --fields: 54px;
   --tools: 60px;
-  --rail: 45px;
   --bar: calc(68px + env(safe-area-inset-bottom));
   --notice: 52px;
 }
 
 .picker[data-spanning="true"] {
-  --rail: 0px;
+  --fields: 0px;
 }
 
 @media (min-width: 960px) {
   :root {
-    --rail: 0px;
     --bar: 0px;
     --notice: calc(var(--frame) + 60px);
   }
@@ -136,6 +135,7 @@ button {
 }
 
 button,
+select,
 a,
 label,
 .letter-paper {
@@ -311,7 +311,7 @@ select {
 }
 
 /* Nothing chosen yet, like a placeholder. */
-select:has(option[value=""]:checked) {
+.own-form select:has(option[value=""]:checked) {
   color: var(--grey);
 }
 
@@ -427,8 +427,7 @@ textarea:focus-visible {
 }
 
 /* A ring outside would be cut off where the row scrolls sideways, or covered by what comes next. */
-.areas input:focus-visible + span,
-.rail button:focus-visible,
+.tour:focus-visible,
 .letter-dialog header button:focus-visible {
   outline-offset: -3px;
 }
@@ -637,70 +636,51 @@ textarea:focus-visible {
   min-height: 58px;
 }
 
-.start {
+.doors {
+  margin-bottom: 6px;
+}
+
+/* The year and the place */
+
+/* They stay above the search while the list scrolls, so that the next year is always at hand. */
+.fields {
+  position: sticky;
+  /* In a low window the search goes away behind them. */
+  z-index: 4;
+  top: 0;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
-  align-items: center;
-  margin-top: 20px;
+  height: 54px;
+  margin: 0 calc(-1 * var(--gutter));
+  padding: 6px var(--gutter) 0;
+  background: var(--paper);
 }
 
-.start button {
-  min-height: 52px;
-  padding: 6px 10px;
-  border: 1px solid var(--mist);
-  background: var(--white);
-  font-size: 15px;
-  line-height: 1.25;
+.fields select {
+  /* Its height is given: larger text needs all of it. */
+  padding-block: 0;
 }
 
-.start button[aria-pressed="true"] {
+.fields select[data-chosen="true"] {
   border: 1.5px solid var(--ink);
-  background: var(--salmon);
+  background-color: var(--salmon);
+  font-weight: 700;
 }
 
-.start button span {
-  display: block;
-}
+/* Search and "only selected" */
 
-.start button span + span {
-  font: 500 14px/1.3 var(--serif);
-}
-
-.start-line {
-  display: flex;
-  grid-column: 1 / -1;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.start-line button {
-  flex: none;
-  min-height: 44px;
-  padding: 0 14px;
-}
-
-/* The longest title stands in the second column and gets as much room as it needs. */
-@media (max-width: 479px) {
-  .start {
-    grid-template-columns: 1fr fit-content(62%);
-  }
-}
-
-/* Search and areas */
-
-/* It stays while the list scrolls; the areas below it scroll away. */
 .tools {
   position: sticky;
   z-index: 3;
-  top: 0;
+  top: var(--fields);
   display: flex;
   gap: 8px;
   height: 60px;
-  margin: 20px calc(-1 * var(--gutter)) 0;
+  margin: 0 calc(-1 * var(--gutter));
   padding: 6px var(--gutter);
   background: var(--paper);
+  box-shadow: 0 1px var(--mist);
 }
 
 .search {
@@ -761,57 +741,94 @@ textarea:focus-visible {
   font-weight: 700;
 }
 
-/* All of them are in sight, however many cities there are. */
-.areas .choice {
-  flex-wrap: wrap;
-  gap: 0 4px;
+/* Headline tours */
+
+.tours {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  margin-top: 12px;
 }
 
-.areas label,
-.areas label + label {
-  flex: none;
-  margin: 0;
+.tours h3 {
+  font-size: 17px;
+  line-height: 24px;
 }
 
-.areas label > span {
-  padding: 0 8px;
-  border-color: transparent;
-  background: transparent;
+.tours .text-button {
+  margin-block: -12px;
 }
 
-/* Years */
-
-/* Under the tool row, where the end of the list pushes it. */
-.rail {
-  position: sticky;
-  z-index: 2;
-  top: var(--tools);
-  height: var(--rail);
-  margin: 0 calc(-1 * var(--gutter));
-  padding: 0 var(--gutter);
+/* The drawings stand in line with everything else; what is around them only shows on the chosen one. */
+.tour-row {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: start;
+  margin: 4px calc(-1 * var(--gutter)) 0;
+  padding: 0 calc(var(--gutter) - 7px);
   overflow-x: auto;
-  border-bottom: 1px solid var(--mist);
-  background: var(--paper);
   scrollbar-width: none;
 }
 
-.rail::-webkit-scrollbar {
+.tour-row::-webkit-scrollbar {
   display: none;
 }
 
-.rail-years {
-  position: relative;
+/* It fades where it goes on: at some widths no drawing is cut off at the edge, and the row would look complete. It does
+   not fade away, as at others only a little of the next one is in sight. */
+@media (max-width: 959px) {
+  .tour-row {
+    mask-image: linear-gradient(to left, rgb(0 0 0 / 0.3) 10px, #000 48px);
+  }
+
+  /* Keeps the last one clear of that. Safari before version 16 would leave out a padding. */
+  .tour-row::after {
+    flex: none;
+    width: 48px;
+    height: 1px;
+    content: "";
+  }
+}
+
+.tour {
   display: flex;
-  width: max-content;
-  height: 100%;
+  flex: none;
+  flex-direction: column;
+  align-items: start;
+  padding: 5.5px;
+  border: 1.5px solid transparent;
+  font: 500 13px/1.3 var(--serif);
+  white-space: pre;
+  /* The chosen one is clear of where the row fades, and something of the next one stays in sight beside it. */
+  scroll-margin-inline: 48px;
+}
+
+.tour svg {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 6px;
+}
+
+.tour[aria-pressed="true"] {
+  border-color: var(--ink);
+  background: var(--salmon);
+}
+
+/* Years, beside the list */
+
+.rail {
+  position: sticky;
+  top: calc(var(--fields) + var(--tools) + 16px);
+  align-self: start;
+  margin-top: 16px;
   font: 500 16px/1 var(--serif);
 }
 
 .rail button {
-  flex: none;
+  display: block;
   width: 3.25em;
+  height: 44px;
   color: var(--grey);
-  text-align: center;
 }
 
 .rail button[aria-current] {
@@ -822,23 +839,24 @@ textarea:focus-visible {
 /* Below the current year. */
 .rail-line {
   position: absolute;
-  top: calc(50% + 0.75em);
-  left: calc(var(--at) * 3.25em + 0.5em);
+  top: calc(var(--at) * 44px + 22px + 0.75em);
   width: 2.25em;
   height: 2px;
   background: var(--ink);
 }
 
+/* The list */
+
 .list {
   display: flow-root;
   container-type: inline-size;
-  scroll-margin-top: calc(var(--tools) + var(--rail));
+  scroll-margin-top: calc(var(--fields) + var(--tools));
 }
 
 /* Nor under the rows above the list. What has just been tapped stays clear of the quiet bar that tells about it, but
    moves no further than that: a finger on its way to the next one must not land in the row below. */
-.list :is(button, input, select, .own-show) {
-  scroll-margin-block: calc(var(--tools) + var(--rail) + 8px) var(--notice);
+:is(.tours, .list) :is(button, input, select, .own-show) {
+  scroll-margin-block: calc(var(--fields) + var(--tools) + 8px) var(--notice);
 }
 
 /* With few results the page would get too short to keep the search field at the top. And the browser must not move the
@@ -853,7 +871,7 @@ textarea:focus-visible {
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   padding-top: 28px;
-  scroll-margin-top: calc(var(--tools) + var(--rail) - 8px);
+  scroll-margin-top: calc(var(--fields) + var(--tools) - 8px);
 }
 
 .year > :not(.single) {
@@ -1105,7 +1123,7 @@ textarea:focus-visible {
 
 /* Two folded lines share the line between them: the second one lies over the gap of the year and the edge of the first. A
    strip of paper hides what is left of that edge where the pixels of the page are not whole ones of the screen. */
-.picker:not([data-spanning="true"]) .rows + .rows {
+.rows + .rows[data-folds="true"] {
   margin-top: -21px;
   background: linear-gradient(var(--paper) 2px, transparent 0);
 }
@@ -1114,7 +1132,7 @@ textarea:focus-visible {
   font-size: 17px;
 }
 
-.rows h4:not(:has(.fold)) {
+.rows[data-folds="false"] h4 {
   padding-bottom: 6px;
   border-bottom: 1px solid var(--mist);
 }
@@ -1132,10 +1150,6 @@ textarea:focus-visible {
 .fold .icon {
   margin-left: auto;
   transition: rotate var(--time-move) var(--ease-paper);
-}
-
-.earlier {
-  margin-top: 16px;
 }
 
 .fold[aria-expanded="true"] .icon {
@@ -1235,6 +1249,18 @@ textarea:focus-visible {
 
 .nothing:not(:empty) {
   padding: 40px 0 16px;
+}
+
+/* Below the stops of a tour. */
+.nothing:empty + .button {
+  margin-top: 20px;
+}
+
+/* The ways out of an empty list. */
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
 }
 
 .to-abroad {
@@ -1732,36 +1758,38 @@ textarea:focus-visible {
     grid-column: 1 / -1;
   }
 
+  /* There is room for all of them, with the words beside the drawings. */
+  .tour-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    margin-inline: -7px;
+    padding: 0;
+  }
+
+  .tour {
+    display: grid;
+    grid-template: auto auto / 48px auto;
+    column-gap: 10px;
+    align-content: center;
+  }
+
+  .tour svg {
+    grid-row: 1 / 3;
+    width: 48px;
+    height: 48px;
+    margin: 0;
+  }
+
+  .tour strong {
+    align-self: end;
+  }
+
   .picker .list {
     grid-column: 2;
   }
 
-  .rail {
-    top: calc(var(--tools) + 16px);
-    overflow: visible;
-    align-self: start;
-    height: auto;
-    margin: 16px 0 0;
-    padding: 0;
-    border: 0;
-  }
-
-  .rail-years {
-    flex-direction: column;
-  }
-
-  .rail button {
-    height: 44px;
-    text-align: left;
-  }
-
-  .rail-line {
-    top: calc(var(--at) * 44px + 22px + 0.75em);
-    left: 0;
-  }
-
-  .rail button:focus-visible {
-    outline-offset: 3px;
+  .tools {
+    box-shadow: none;
   }
 
   .own-form {
@@ -2027,7 +2055,7 @@ textarea:focus-visible {
   opacity: 0;
 }
 
-/* A low window: a phone on its side, or a page that is zoomed a lot. Only one row stays above the list, the years, or the
+/* A low window: a phone on its side, or a page that is zoomed a lot. Only one row stays above the list, the fields, or the
    search while it is used. The keyboard of a phone can make a window low, too: what has the focus must not jump then. */
 @media (max-height: 480px) and (max-width: 959px) {
   :root {
@@ -2042,6 +2070,11 @@ textarea:focus-visible {
      Chrome on Android goes on from what was at the top of the window. */
   .picker:not([data-spanning="true"]) > .tools:not(:focus-within) {
     top: -60px;
+  }
+
+  /* Some paper below the fields as well, but none over the ring around the search. */
+  .fields {
+    box-shadow: 0 4px var(--paper);
   }
 
   .bar-letter,
@@ -2061,10 +2094,10 @@ textarea:focus-visible {
 
 @media (max-height: 260px) {
   :root {
-    --rail: 0px;
+    --fields: 0px;
   }
 
-  .rail {
+  .fields {
     position: static;
   }
 
@@ -2191,9 +2224,13 @@ textarea:focus-visible {
   }
 
   .choice label:hover span,
-  .start button:hover,
+  .fields select:hover,
   .only:hover {
     border-color: var(--ink);
+  }
+
+  .tour[aria-pressed="false"]:hover {
+    background: var(--white);
   }
 
   .rail button:hover {

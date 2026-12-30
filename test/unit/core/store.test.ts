@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { checkOwnShow, type OwnShowInput } from "../../../src/lib/own.ts";
+import { NO_FILTERS } from "../../../src/lib/picker.ts";
 import { memoryStorage, type StorageLike } from "../../../src/lib/storage.ts";
 import { createStore, STORAGE_KEY } from "../../../src/state/store.ts";
 
@@ -16,7 +17,6 @@ describe("store", () => {
     store.setMany(["a", "b", "nope"], true);
     store.addOwn(campus);
     store.setName("甜".repeat(30));
-    store.setEra("x");
     store.toggleYear("openFestivals", 2023);
     store.toggleYear("openCampus", 2019);
     store.setDesign("letter");
@@ -27,7 +27,7 @@ describe("store", () => {
     store.see(["b", "a"]);
     store.setFilters({ query: "tai" });
     const reopened = open(storage).getState();
-    expect(reopened).toEqual({ ...store.getState(), name: "甜".repeat(20), filters: { query: "", door: "tw", area: null, onlySelected: false } });
+    expect(reopened).toEqual({ ...store.getState(), name: "甜".repeat(20), filters: NO_FILTERS });
     expect([reopened.shows, reopened.design, reopened.size]).toEqual([["b", "a"], "letter", "feed"]);
     expect(reopened).toMatchObject({ favourites: ["b"], missed: ["c"], amount: "all", seen: ["b", "a"] });
     // Cut when read back, not while it is typed: symbols still being composed take more room.
@@ -155,13 +155,13 @@ describe("store", () => {
     });
   });
 
-  it("forgets the area when the door changes", () => {
-    const store = open();
-    store.setFilters({ area: "taipei" });
-    store.setFilters({ door: "tw" });
-    expect(store.getState().filters.area).toBe("taipei");
-    store.setFilters({ door: "abroad" });
-    expect(store.getState().filters).toMatchObject({ door: "abroad", area: null });
+  it("reads what an earlier version has saved, and lets go of what is not used any more", () => {
+    const storage = memoryStorage();
+    storage.setItem(STORAGE_KEY, '{"v":1,"shows":["b"],"name":"n","era":"inmind","openFestivals":[2023]}');
+    open(storage).toggle("a");
+    const saved = JSON.parse(storage.getItem(STORAGE_KEY) ?? "");
+    expect(saved).toMatchObject({ shows: ["b", "a"], name: "n", openFestivals: [2023] });
+    expect(saved).not.toHaveProperty("era");
   });
 
   it("notifies subscribers", () => {

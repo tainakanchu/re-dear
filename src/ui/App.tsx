@@ -16,7 +16,7 @@ export function App() {
         <a className="skip" href="#letter">
           {text.image.open}
         </a>
-        <Picker />
+        <Picker wide={wide} />
         {wide && <SideColumn />}
       </main>
       <Footer />

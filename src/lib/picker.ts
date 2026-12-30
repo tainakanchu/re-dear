@@ -1,25 +1,22 @@
-import type { Album, OwnShow, Region, Show, Tour } from "../../shared/types.ts";
-import { text } from "../text.ts";
-import { ABROAD_AREAS, createOwnShowMatcher, createShowMatcher, type SearchSources } from "./search.ts";
+import type { OwnShow, Region, Show, Tour } from "../../shared/types.ts";
+import { createOwnShowMatcher, createShowMatcher, type SearchSources } from "./search.ts";
 
 /** The two ways into the list: shows in Taiwan, and shows outside Taiwan. */
 export const DOORS = ["tw", "abroad"] as const;
 export type Door = (typeof DOORS)[number];
 
-const { areas, otherCities } = text.picker;
-
-/** A Taiwan city with fewer shows than this has no chip of its own. */
-const CITY_CHIP_MIN = 3;
-
 export interface Filters {
   query: string;
   door: Door;
-  /** An entry of `doorAreas` for this door; null is all of them. */
-  area: string | null;
+  /** For these three, null is all of them. */
+  year: number | null;
+  city: string | null;
+  /** The id of a tour, which goes with neither a year nor a city. */
+  tour: string | null;
   onlySelected: boolean;
 }
 
-export const NO_FILTERS: Filters = { query: "", door: "tw", area: null, onlySelected: false };
+export const NO_FILTERS: Filters = { query: "", door: "tw", year: null, city: null, tour: null, onlySelected: false };
 
 export interface TourSheet {
   /** Unique among sheets; usable as a React key. */
@@ -44,7 +41,8 @@ export interface RowGroup {
 }
 
 export interface YearGroup {
-  year: number;
+  /** Null for a chosen tour, which is listed as a whole. */
+  year: number | null;
   tours: TourSheet[];
   rows: RowGroup[];
 }
@@ -59,8 +57,6 @@ export interface PickerView {
   sections: DoorSection[];
   /** A search or "only selected" is looking behind both doors, so label each section. */
   spanning: boolean;
-  /** Taiwan shows that pass the filters but are folded away because they predate the chosen album. */
-  earlier: number;
   /** The visitor's own shows that match the query, oldest first. */
   own: OwnShow[];
   /** Shows listed in `sections` and `own`. */
@@ -69,65 +65,72 @@ export interface PickerView {
 
 export interface PickerSources extends SearchSources {
   shows: readonly Show[];
-  albumById: ReadonlyMap<string, Album>;
 }
 
 const byDate = (a: Show, b: Show) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id);
 
-const doorOf = (region: Region): Door => (region === "TW" ? "tw" : "abroad");
+const doorOf = ({ region }: Show): Door => (region === "TW" ? "tw" : "abroad");
+const yearOf = ({ date }: Show): number => Number(date.slice(0, 4));
 
-function tally(values: readonly string[]): Map<string, number> {
-  const counts = new Map<string, number>();
-  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
-  return counts;
+/** The years with shows behind a door, oldest first. */
+export function doorYears(shows: readonly Show[], door: Door): number[] {
+  return [...new Set(shows.filter((show) => doorOf(show) === door).map(yearOf))].sort((a, b) => a - b);
 }
 
-const busiestFirst = (counts: ReadonlyMap<string, number>) =>
-  [...counts].sort(([, a], [, b]) => b - a).map(([label]) => label);
+/** The cities behind a door, those with the most shows first. */
+export function doorCities(shows: readonly Show[], door: Door): string[] {
+  const counts = new Map<string, number>();
+  for (const show of shows) if (doorOf(show) === door) counts.set(show.city, (counts.get(show.city) ?? 0) + 1);
+  return [...counts].sort(([, a], [, b]) => b - a).map(([city]) => city);
+}
+
+/** The headline tours with stops behind a door, the latest first, and when these stops were, such as 2025–2026. */
+export function doorTours(
+  shows: readonly Show[],
+  tourById: ReadonlyMap<string, Tour>,
+  door: Door,
+): { tour: Tour; years: string }[] {
+  const firstAndLast = new Map<Tour, [number, number]>();
+  for (const show of [...shows].sort(byDate)) {
+    const tour = tourById.get(show.tour);
+    if (tour?.kind !== "oneman" || doorOf(show) !== door) continue;
+    const year = yearOf(show);
+    firstAndLast.set(tour, [firstAndLast.get(tour)?.[0] ?? year, year]);
+  }
+  return [...firstAndLast].reverse().map(([tour, years]) => ({ tour, years: [...new Set(years)].join("–") }));
+}
+
+function choiceMatcher({ door, year, city, tour }: Filters): (show: Show) => boolean {
+  return (show) =>
+    doorOf(show) === door &&
+    (year === null || yearOf(show) === year) &&
+    (city === null || show.city === city) &&
+    (tour === null || show.tour === tour);
+}
 
 /**
- * The area chips of a door as ready labels, in order: cities in Taiwan, places outside it.
- * Only areas with shows are listed, the busiest first, but Japan leads and 其他 comes last.
+ * The filters after a choice. A year and a city go together; a tour takes the place of both, and they take its place.
+ * The other door has cities of its own. A year or a tour goes along to it if anything of it is there.
  */
-export function doorAreas(shows: readonly Show[], door: Door): string[] {
-  const inDoor = shows.filter((show) => doorOf(show.region) === door);
-  if (door === "tw") {
-    const counts = tally(inDoor.map((show) => show.city));
-    const chips = busiestFirst(counts).filter((city) => (counts.get(city) ?? 0) >= CITY_CHIP_MIN);
-    return chips.length < counts.size ? [...chips, otherCities] : chips;
-  }
-  const present = new Set(inDoor.map((show) => show.region));
-  const counts = tally(inDoor.flatMap((show) => (show.region === "TW" ? [] : [ABROAD_AREAS[show.region]])));
-  // Seeded in table order so that ties do not depend on the order of the data.
-  const ordered = new Map<string, number>();
-  for (const [region, label] of Object.entries(ABROAD_AREAS)) {
-    if (present.has(region as Region)) ordered.set(label, counts.get(label) ?? 0);
-  }
-  const rank = (label: string) => (label === areas.JP ? 0 : label === areas.OTHER ? 2 : 1);
-  return busiestFirst(ordered).sort((a, b) => rank(a) - rank(b));
-}
-
-function areaMatcher(shows: readonly Show[], door: Door, area: string | null): (show: Show) => boolean {
-  if (area === null) return () => true;
-  if (door === "abroad") return (show) => show.region !== "TW" && ABROAD_AREAS[show.region] === area;
-  if (area !== otherCities) return (show) => show.city === area;
-  const chips = new Set(doorAreas(shows, "tw"));
-  return (show) => !chips.has(show.city);
-}
-
-/** The date from which shows belong to an album's era; null shows everything. */
-export function eraStart(album: string | null, albumById: ReadonlyMap<string, Album>): string | null {
-  const year = album === null ? undefined : albumById.get(album)?.year;
-  return year ? `${year}-01-01` : null;
+export function choose(shows: readonly Show[], filters: Filters, patch: Partial<Filters>): Filters {
+  const next = {
+    ...filters,
+    ...(patch.tour && { year: null, city: null }),
+    ...((patch.year || patch.city) && { tour: null }),
+    ...patch,
+  };
+  if (next.door === filters.door) return next;
+  const there = { ...next, city: null };
+  return shows.some(choiceMatcher(there)) ? there : { ...there, year: null, tour: null };
 }
 
 const hasShows = ({ shows }: { shows: readonly Show[] }) => shows.length > 0;
 
-/** People jump to a year, so a tour is listed again in every calendar year it touches. */
-function groupByYear(shows: readonly Show[], tourById: ReadonlyMap<string, Tour>): YearGroup[] {
-  const years = new Map<number, YearGroup>();
+/** People look for a year, so a tour is listed again in every calendar year it touches, unless it is all there is. */
+function groupByYear(shows: readonly Show[], tourById: ReadonlyMap<string, Tour>, whole: boolean): YearGroup[] {
+  const years = new Map<number | null, YearGroup>();
   for (const show of [...shows].sort(byDate)) {
-    const year = Number(show.date.slice(0, 4));
+    const year = whole ? null : yearOf(show);
     const group = years.get(year) ?? {
       year,
       tours: [],
@@ -149,45 +152,40 @@ function groupByYear(shows: readonly Show[], tourById: ReadonlyMap<string, Tour>
 }
 
 /**
- * What the picker lists: the shows behind `filters.door`. `era` is an album id and folds only the
- * Taiwan door; pass null to unfold. Searching and "only selected" look through both doors, every
- * area and every year, so nothing is hidden by where the visitor happens to be.
+ * What the picker lists: the shows behind `filters.door` that fit the year and the city, or the tour. Searching
+ * and "only selected" look through both doors, every city and every year, so nothing is hidden by where the
+ * visitor happens to be.
  */
 export function buildPicker(
   sources: PickerSources,
   filters: Filters,
   selected: ReadonlySet<string>,
-  era: string | null,
   ownShows: readonly OwnShow[] = [],
 ): PickerView {
   const spanning = filters.query.trim() !== "" || filters.onlySelected;
   const matchesQuery = createShowMatcher(filters.query, sources);
-  const inArea = spanning ? () => true : areaMatcher(sources.shows, filters.door, filters.area);
-  const start = spanning ? null : eraStart(era, sources.albumById);
+  const fitsChoice = spanning ? () => true : choiceMatcher(filters);
+  const narrowed = spanning || filters.year !== null || filters.city !== null;
   // The current door comes first.
   const doors = spanning ? [...DOORS].sort((door) => (door === filters.door ? -1 : 1)) : [filters.door];
 
-  let earlier = 0;
   let matches = 0;
   const sections = doors.map((door): DoorSection => {
     const visible = (show: Show) => {
-      if (!inArea(show) || (filters.onlySelected && !selected.has(show.id)) || !matchesQuery(show)) return false;
-      if (door === "tw" && start !== null && show.date < start) {
-        earlier++;
-        return false;
-      }
+      if (!fitsChoice(show) || (filters.onlySelected && !selected.has(show.id)) || !matchesQuery(show)) return false;
       matches++;
       return true;
     };
-    const behind = sources.shows.filter((show) => doorOf(show.region) === door);
-    const years = groupByYear(behind, sources.tourById)
+    const behind = sources.shows.filter((show) => doorOf(show) === door);
+    const years = groupByYear(behind, sources.tourById, !spanning && filters.tour !== null)
       .map((group) => {
         const tours = group.tours.map((sheet) => ({ ...sheet, shows: sheet.stops.filter(visible) })).filter(hasShows);
         const rows = group.rows
           .map(({ category, shows }) => ({ category, shows: shows.filter(visible) }))
           .filter(hasShows)
-          // Folded lines alone would look as if there was nothing to pick in this year.
-          .map((listed, i) => ({ ...listed, alwaysOpen: spanning || (i === 0 && tours.length === 0) }));
+          // What was asked for is there in full. In the whole list, folded lines alone would look as if there was
+          // nothing to pick in this year.
+          .map((listed, i) => ({ ...listed, alwaysOpen: narrowed || (i === 0 && tours.length === 0) }));
         return { year: group.year, tours, rows };
       })
       .filter((group) => group.tours.length > 0 || group.rows.length > 0);
@@ -200,7 +198,6 @@ export function buildPicker(
   return {
     sections: sections.filter((section) => section.years.length > 0),
     spanning,
-    earlier,
     own,
     matches: matches + own.length,
   };

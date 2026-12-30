@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { albumById, albums, schools, shows, tourById, tours } from "../../../shared/data.ts";
+import { schools, shows, tourById, tours } from "../../../shared/data.ts";
 import { OWN_DATES } from "../../../src/lib/own.ts";
+import { normalizeSearch } from "../../../src/lib/search.ts";
 import published from "./published.json";
 
 // Importing shared/data.ts already rejects wrong shapes, empty strings and non-https sources.
@@ -10,7 +11,6 @@ describe("data files", () => {
   it("has unique ids", () => {
     expect(duplicates(shows.map((show) => show.id))).toEqual([]);
     expect(duplicates(tours.map((tour) => tour.id))).toEqual([]);
-    expect(duplicates(albums.map((album) => album.id))).toEqual([]);
   });
 
   // Phones remember stamps by id: when a date is corrected, the id stays as it is.
@@ -25,17 +25,19 @@ describe("data files", () => {
     expect(dates.filter((date) => date < OWN_DATES.min || date > OWN_DATES.max)).toEqual([]);
   });
 
-  it("only refers to tours and albums that exist", () => {
+  it("only refers to tours that exist", () => {
     expect(shows.filter((show) => !tourById.has(show.tour)).map((show) => show.id)).toEqual([]);
-    expect(tours.filter((tour) => tour.album !== null && !albumById.has(tour.album)).map((tour) => tour.id)).toEqual([]);
   });
 
   it("shortens names only to make them shorter", () => {
     expect(tours.filter(({ title, short }) => short !== undefined && short.length >= title.length).map(({ id }) => id)).toEqual([]);
   });
 
-  it("names every city in Chinese", () => {
-    expect(shows.filter((show) => !/^\p{Script=Han}+$/u.test(show.city)).map((show) => show.id)).toEqual([]);
+  // Their names are what people choose from.
+  it("names every city in Chinese and always in the same way", () => {
+    const cities = [...new Set(shows.map((show) => show.city))];
+    expect(cities.filter((city) => !/^\p{Script=Han}+$/u.test(city))).toEqual([]);
+    expect(duplicates(cities.map(normalizeSearch))).toEqual([]);
   });
 
   it.each(["festival", "campus"])("agrees on what is a %s show, which has a name of its own", (kind) => {

@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   buildPicker,
-  doorAreas,
+  choose,
+  doorCities,
+  doorTours,
+  doorYears,
   NO_FILTERS,
   selectionItems,
   type Filters,
@@ -10,9 +13,9 @@ import {
 } from "../../../src/lib/picker.ts";
 import { createShowMatcher, normalizeSearch } from "../../../src/lib/search.ts";
 import type { OwnShow, Region } from "../../../shared/types.ts";
-import { albumById, schools, show, showById, shows, tourById } from "./fixtures.ts";
+import { schools, show, showById, shows, tourById } from "./fixtures.ts";
 
-const sources = { shows, albumById, tourById, schools };
+const sources = { shows, tourById, schools };
 const own: OwnShow[] = [
   { id: "own-b", date: "2023-02-17", title: "校園場", city: "台中", motif: "campus" },
   { id: "own-a", date: "2017-06-01", title: "Campus night", city: "", motif: "postbox" },
@@ -34,6 +37,14 @@ describe("search", () => {
     expect(ids("TOCONOMA")).toEqual(["2023-02-17-西安"]);
   });
 
+  it("matches the country of a show abroad, whatever people call it", () => {
+    for (const query of ["中國", "大陸", "中國大陸", "大陆"]) {
+      expect(ids(query), query).toEqual(["2019-01-05-廣州", "2023-02-17-西安"]);
+    }
+    const bangkok = show("2024-05-05", "spring", "曼谷", { region: "TH" });
+    expect(["泰國", "東南亞", "日本"].map((query) => createShowMatcher(query, sources)(bangkok))).toEqual([true, true, false]);
+  });
+
   it("matches date fragments", () => {
     const months = ["2023", "2023.02", "2023.2", "2023/2", "2023-02", "2023年2月", "02月", "2月"];
     const days = ["2023.02.17", "2023.2.17", "2023/2/17", "20230217", "02.17", "2.17", "02/17", "2/17", "0217", "2月17日"];
@@ -50,13 +61,22 @@ describe("search", () => {
   });
 });
 
-const build = (filters: Partial<Filters> = {}, era: string | null = null, selected: string[] = []) =>
-  buildPicker(sources, { ...NO_FILTERS, ...filters }, new Set(selected), era);
+const build = (filters: Partial<Filters> = {}, selected: string[] = []) =>
+  buildPicker(sources, { ...NO_FILTERS, ...filters }, new Set(selected));
 const shape = (view: PickerView) =>
   view.sections.map(({ door, years }) => [
     door,
     years.map((y) => [y.year, y.tours.flatMap((t) => t.shows).length, y.rows.flatMap((r) => r.shows).length]),
   ]);
+
+/** A tour that goes on after New Year and abroad, a festival, and another tour. */
+const touring = [
+  show("2018-12-20", "winter", "台北"),
+  show("2019-01-05", "winter", "高雄"),
+  show("2019-01-08", "winter", "廣州", { region: "CN" }),
+  show("2019-03-02", "fest", "台北", { category: "festival" }),
+  show("2023-02-17", "spring", "台北"),
+];
 
 describe("picker", () => {
   it("lists one door at a time, grouped by year and tour", () => {
@@ -70,31 +90,75 @@ describe("picker", () => {
     expect(build().sections[0]?.years[0]?.tours[0]?.stops.map((s) => s.city)).toEqual(["台北"]);
   });
 
-  it("searches both doors, whatever the area or era, current door first", () => {
-    const view = build({ door: "abroad", area: "CN", query: "2018" }, "a2");
+  it("lists a year, a city or both", () => {
+    expect(shape(build({ year: 2019 }))).toEqual([["tw", [[2019, 0, 1]]]]);
+    expect(shape(build({ city: "台北" }))).toEqual([["tw", [[2018, 1, 0], [2019, 0, 1]]]]);
+    expect(shape(build({ door: "abroad", year: 2023, city: "西安" }))).toEqual([["abroad", [[2023, 1, 0]]]]);
+    expect(shape(build({ door: "abroad", year: 2019, city: "西安" }))).toEqual([]);
+  });
+
+  it("searches both doors, whatever is chosen, current door first", () => {
+    const view = build({ door: "abroad", year: 2023, city: "西安", query: "2018" });
     expect([view.spanning, shape(view)]).toEqual([true, [["tw", [[2018, 1, 0]]]]]);
-    const both = build({ door: "abroad", query: "winter" }, "a2");
-    expect(both.sections.map((s) => s.door)).toEqual(["abroad", "tw"]);
-    expect([both.matches, both.earlier]).toEqual([2, 0]);
+    const both = build({ door: "abroad", tour: "spring", query: "winter" });
+    expect([both.matches, both.sections.map((s) => s.door)]).toEqual([2, ["abroad", "tw"]]);
   });
 
-  it("shows selected stamps from both doors", () => {
-    const view = build({ onlySelected: true }, "a2", ["fest-2019", "2023-02-17-西安"]);
-    expect(view.sections.map((s) => s.door)).toEqual(["tw", "abroad"]);
-    expect([view.matches, view.earlier]).toEqual([2, 0]);
+  it("shows selected stamps from both doors, whatever is chosen", () => {
+    const view = build({ year: 2018, onlySelected: true }, ["fest-2019", "2023-02-17-西安"]);
+    expect([view.matches, view.sections.map((s) => s.door)]).toEqual([2, ["tw", "abroad"]]);
   });
 
-  it("folds shows before the era in the Taiwan door only", () => {
-    expect([build({}, "a2").earlier, build({}, "a2").matches]).toEqual([2, 0]);
-    const abroad = build({ door: "abroad" }, "a2");
-    expect([abroad.earlier, abroad.matches]).toEqual([0, 2]);
+  it("lists a tour again in every calendar year it touches, but as a whole when it was chosen", () => {
+    const sheets = (filters: Partial<Filters>) => {
+      const { sections } = buildPicker({ ...sources, shows: touring }, { ...NO_FILTERS, ...filters }, new Set());
+      const years = sections.flatMap((section) => section.years);
+      return years.flatMap(({ year, tours }) => tours.map(({ tour, stops }) => [year, tour.id, stops.length]));
+    };
+    expect(sheets({})).toEqual([[2018, "winter", 1], [2019, "winter", 1], [2023, "spring", 1]]);
+    expect(sheets({ tour: "winter" })).toEqual([[null, "winter", 2]]);
+  });
+});
+
+describe("choices", () => {
+  /** The filters after one choice after the other, without what is still as in the beginning. */
+  const after = (...choices: Partial<Filters>[]) => {
+    const filters = choices.reduce<Filters>((before, choice) => choose(touring, before, choice), NO_FILTERS);
+    return Object.fromEntries(Object.entries(filters).filter(([key, value]) => value !== NO_FILTERS[key as keyof Filters]));
+  };
+
+  it("go together as year and city, even if there is no show for both", () => {
+    expect(after({ year: 2018 }, { city: "高雄" })).toEqual({ year: 2018, city: "高雄" });
+    expect(after({ city: "高雄" }, { year: 2018 }, { year: 2019 })).toEqual({ year: 2019, city: "高雄" });
+    expect(after({ year: 2018 }, { city: "高雄" }, { year: null })).toEqual({ city: "高雄" });
   });
 
-  it("lists a tour again in every calendar year it touches", () => {
-    const tour = [show("2018-12-20", "winter", "台北"), show("2019-01-05", "winter", "高雄")];
-    const view = buildPicker({ ...sources, shows: tour }, NO_FILTERS, new Set(), null);
-    const sheets = view.sections[0]?.years.flatMap(({ year, tours }) => tours.map(({ key, stops }) => [year, key, stops.length]));
-    expect(sheets).toEqual([[2018, "winter:2018", 1], [2019, "winter:2019", 1]]);
+  it("are either a tour or a year and a city", () => {
+    expect(after({ year: 2018 }, { city: "台北" }, { tour: "winter" })).toEqual({ tour: "winter" });
+    expect(after({ tour: "winter" }, { year: 2019 })).toEqual({ year: 2019 });
+    expect(after({ tour: "winter" }, { city: "高雄" })).toEqual({ city: "高雄" });
+    expect(after({ tour: "winter" }, { tour: null })).toEqual({});
+  });
+
+  it("go along through the other door if it has something for them, except for the city", () => {
+    expect(after({ year: 2019 }, { city: "高雄" }, { door: "abroad" })).toEqual({ door: "abroad", year: 2019 });
+    expect(after({ tour: "winter" }, { door: "abroad" })).toEqual({ door: "abroad", tour: "winter" });
+    expect(after({ year: 2018 }, { door: "abroad" })).toEqual({ door: "abroad" });
+    expect(after({ tour: "spring" }, { door: "abroad" })).toEqual({ door: "abroad" });
+    expect(after({ city: "台北" }, { door: "tw" })).toEqual({ city: "台北" });
+  });
+
+  it("stay while something is searched for", () => {
+    expect(after({ year: 2019 }, { query: "台北" }, { query: "" })).toEqual({ year: 2019 });
+    expect(after({ tour: "winter" }, { onlySelected: true })).toEqual({ tour: "winter", onlySelected: true });
+  });
+});
+
+describe("headline tours", () => {
+  it("come with the years of their stops behind the door, the latest first", () => {
+    const tours = (door: "tw" | "abroad") => doorTours(touring, tourById, door).map(({ tour, years }) => [tour.id, years]);
+    expect(tours("tw")).toEqual([["spring", "2023"], ["winter", "2018–2019"]]);
+    expect(tours("abroad")).toEqual([["winter", "2019"]]);
   });
 });
 
@@ -114,7 +178,7 @@ describe("festivals and campus shows", () => {
   ];
   /** By year what is listed in rows, with a star where it cannot be folded away. */
   const rows = (filters: Partial<Filters> = {}, selected: string[] = []) => {
-    const { sections } = buildPicker({ ...sources, shows: mixed }, { ...NO_FILTERS, ...filters }, new Set(selected), null);
+    const { sections } = buildPicker({ ...sources, shows: mixed }, { ...NO_FILTERS, ...filters }, new Set(selected));
     const years = sections.flatMap((section) => section.years);
     const line = ({ category, shows, alwaysOpen }: RowGroup) => `${category} ${shows.length}${alwaysOpen ? " *" : ""}`;
     return Object.fromEntries(years.map((group) => [group.year, group.rows.map(line)]));
@@ -130,27 +194,20 @@ describe("festivals and campus shows", () => {
   });
 
   it("are not taken for a tour", () => {
-    const { sections } = buildPicker({ ...sources, shows: mixed }, NO_FILTERS, new Set(), null);
+    const { sections } = buildPicker({ ...sources, shows: mixed }, NO_FILTERS, new Set());
     const tours = sections.flatMap(({ years }) => years.flatMap((group) => group.tours.map(({ tour }) => tour.id)));
     expect(tours).toEqual(["winter", "winter"]);
   });
 
-  it("follow the area, and open where it leaves nothing else", () => {
-    expect(rows({ area: "台南" })).toEqual({
-      2019: ["campus 1 *"],
-      2020: ["campus 2 *"],
-      2021: ["campus 1 *"],
-      2022: ["campus 1 *"],
-    });
-  });
-
-  it("are all open for a search and among the selected", () => {
+  it("are all open in a year or a city that was chosen, for a search and among the selected", () => {
+    expect(rows({ year: 2019 })).toEqual({ 2019: ["festival 1 *", "campus 1 *"] });
+    expect(rows({ city: "台北" })).toEqual({ 2019: ["festival 1 *"], 2020: ["festival 1 *"], 2022: [] });
     expect(rows({ query: "2020" })).toEqual({ 2020: ["festival 1 *", "campus 2 *"] });
     expect(rows({ onlySelected: true }, ["2019-01-04-台南", "2019-01-06-台北"])).toEqual({ 2019: ["campus 1 *"] });
   });
 });
 
-describe("areas", () => {
+describe("years and cities", () => {
   const at = (city: string, region: Region, times: number) =>
     Array.from({ length: times }, (_, i) => show(`2024-0${i + 1}-01`, "spring", city, { region }));
   const list = [
@@ -159,27 +216,21 @@ describe("areas", () => {
     ...at("台北", "TW", 4),
     ...at("東京", "JP", 1),
     ...at("北京", "CN", 3),
-    ...at("曼谷", "TH", 1),
-    ...at("新加坡", "SG", 1),
   ];
-  const listed = (filters: Partial<Filters>) =>
-    buildPicker({ ...sources, shows: list }, { ...NO_FILTERS, ...filters }, new Set(), null).matches;
 
-  it("gives busy Taiwan cities their own chip and puts the rest together", () => {
-    expect(doorAreas(list, "tw")).toEqual(["台北", "台中", "其他"]);
-    expect([listed({ area: "台北" }), listed({ area: "其他" })]).toEqual([4, 1]);
-    expect(doorAreas(at("台北", "TW", 3), "tw")).toEqual(["台北"]);
+  it("lists every city behind a door, those with the most shows first", () => {
+    expect(doorCities(list, "tw")).toEqual(["台北", "台中", "台南"]);
+    expect(doorCities(list, "abroad")).toEqual(["北京", "東京"]);
   });
 
-  it("puts Japan first outside Taiwan, then the busiest, with 其他 last", () => {
-    expect(doorAreas([...list, ...at("倫敦", "OTHER", 5)], "abroad")).toEqual(["日本", "中國", "東南亞", "其他"]);
-    expect(listed({ door: "abroad", area: "東南亞" })).toBe(2);
+  it("lists the years that a door has shows in", () => {
+    expect([doorYears(shows, "tw"), doorYears(shows, "abroad")]).toEqual([[2018, 2019], [2019, 2023]]);
   });
 });
 
 describe("own shows", () => {
   const view = (filters: Partial<typeof NO_FILTERS>) =>
-    buildPicker(sources, { ...NO_FILTERS, ...filters }, new Set(), "a2", own);
+    buildPicker(sources, { ...NO_FILTERS, ...filters }, new Set(), own);
   const found = (query: string) => view({ query }).own.map((s) => s.id);
 
   it("are listed oldest first behind either door", () => {

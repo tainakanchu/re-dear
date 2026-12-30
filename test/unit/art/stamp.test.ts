@@ -14,7 +14,7 @@ const show: SelectionItem = {
   city: "高雄",
   name: "Nice to Meet You Again",
   region: "TW",
-  tour: { id: "t", title: "Nice to Meet You Again", album: null, motif: "rabbit", kind: "oneman" },
+  tour: { id: "t", title: "Nice to Meet You Again", motif: "rabbit", kind: "oneman" },
 };
 const festival: StampItem = {
   ...show,

@@ -26,9 +26,9 @@ A fan-made page for the Taiwanese band Sweet John: pick the shows you were at, g
 | 欄位 | 說明 |
 | --- | --- |
 | `id` | 日期加城市，例如 `2018-03-17-kaohsiung`。公開後就不再更改，日期訂正時也一樣，因為大家選好的場次是用它記住的 |
-| `tour` | `data/tours.json` 裡的巡演。音樂祭與活動是 `festivals`，校園場是 `campus` |
+| `tour` | `data/tours.json` 裡的巡演，其中 `kind` 是 `oneman` 的會列在「專場」。音樂祭與活動是 `festivals`，校園場是 `campus` |
 | `title` | 音樂祭、活動與校園場的名稱 |
-| `city`、`venue` | 一律用繁體中文。校園場的 `venue` 是學校的正式名稱，不寫「國立」或「私立」；在校外舉辦的，寫場館 |
+| `city`、`venue` | 一律用繁體中文。「地點」的選項就是 `city`，同一個地方只用一種寫法。校園場的 `venue` 是學校的正式名稱，不寫「國立」或「私立」；在校外舉辦的，寫場館 |
 | `category` | `oneman` 專場、`coheadline` 聯合演出、`milestone` 特別場、`festival` 音樂祭與活動、`campus` 校園場 |
 | `with` | 同台或嘉賓 |
 | `confidence` | `confirmed` 已查證、`likely` 有公告或報導，但沒有當場的紀錄 |

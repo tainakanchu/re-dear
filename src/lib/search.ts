@@ -1,20 +1,13 @@
 import type { OwnShow, Region, Show, Tour } from "../../shared/types.ts";
-import { text } from "../text.ts";
 
-const { areas } = text.picker;
-
-/** Area of a show outside Taiwan; the order settles ties between the chips. */
-export const ABROAD_AREAS: Record<Exclude<Region, "TW">, string> = {
-  JP: areas.JP,
-  HK: areas.HK,
-  CN: areas.CN,
-  TH: areas.SEA,
-  MY: areas.SEA,
-  SG: areas.SEA,
-  KR: areas.KR,
-  MO: areas.MO,
-  ONLINE: areas.ONLINE,
-  OTHER: areas.OTHER,
+/** What a show abroad is also looked for by, besides its city. */
+const COUNTRIES: Partial<Record<Region, string>> = {
+  CN: "中國大陸",
+  JP: "日本",
+  KR: "韓國",
+  TH: "泰國 東南亞",
+  MY: "馬來西亞 東南亞",
+  SG: "東南亞",
 };
 
 /** Each group folds to its first character, so Traditional and Simplified forms find each other. */
@@ -26,6 +19,7 @@ const VARIANTS = [
   "語语", "話话", "題题", "臨临", "報报", "書书", "麥麦", "翹翘", "獨独", "滿满", "間间", "廠厂", "後后",
   "澀涩", "濱滨", "鐵铁", "驛驿", "氣气", "澤泽", "櫻樱", "貓猫", "橋桥", "搖摇", "滾滚", "莊庄",
   "圓圆", "體体", "島岛", "劇剧", "倉仓", "舊旧", "廳厅", "樓楼", "匯汇", "達达", "瑪玛", "學学", "輔辅",
+  "陸陆", "亞亚", "來来",
 ];
 
 const FOLD = new Map(VARIANTS.flatMap((group) => [...group].slice(1).map((char) => [char, group[0] ?? char])));
@@ -141,7 +135,7 @@ export function createShowMatcher(query: string, sources: SearchSources): (show:
       const tour = sources.tourById.get(show.tour);
       return [
         show.city,
-        show.region === "TW" ? undefined : ABROAD_AREAS[show.region],
+        COUNTRIES[show.region],
         show.venue,
         sources.schools.get(show.venue),
         show.title,

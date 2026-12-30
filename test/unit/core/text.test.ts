@@ -20,7 +20,7 @@ describe("text", () => {
   });
 
   // In Taiwan that is also what LSD is called, and this page is about concerts.
-  it("never speaks of stamps", () => {
+  it("never speaks of stamps, nor of sticking them on", () => {
     const page = readFileSync(new URL("../../../index.html", import.meta.url), "utf8");
     expect([...strings(text), ...strings(letterText), page].filter((string) => /郵票|貼上/.test(string))).toEqual([]);
   });
