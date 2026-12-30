@@ -110,6 +110,8 @@ async function make(options: Options): Promise<void> {
     if (!ctx) throw new Error("No canvas");
     renderLetter(ctx, options);
     const png = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+    // The phone has taken the canvas away in the meantime, and the picture is empty. Safari cannot tell.
+    if (ctx.isContextLost?.()) return;
     report(options, { png, failed: png === null, slow: false });
   } catch {
     report(options, { failed: true, slow: false });
@@ -127,6 +129,10 @@ function refresh(): void {
   clearTimeout(settling);
   if (!next.missing) settling = setTimeout(() => void make(next.options), SETTLE_MS);
 }
+
+canvas.oncontextrestored = () => {
+  if (!letter.get().png) refresh();
+};
 
 /** Counts the choices: a large photo can finish after the one chosen next, or after it was taken away. */
 let choice = 0;

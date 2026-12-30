@@ -179,6 +179,12 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
     if (moves) whenIdle(getReady);
   }
 
+  /** Draws everything again, the pictures of the stamps too, as soon as nothing is moving. */
+  function drawAgain(): void {
+    outdated = true;
+    if (request === 0 && !queued && !unread) rest();
+  }
+
   /** Makes the pictures of the stamps while nobody waits for them, one at a time. */
   function getReady(): void {
     if (!shown || request || queued || !canMove()) return;
@@ -469,6 +475,12 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
   view.observe(canvas);
   size.observe(canvas);
 
+  // While another app is in front, a phone may throw away all that has been drawn, the pictures in memory too. Most
+  // browsers say when the canvas can be drawn on again. Safari says nothing, so there it is done after every return.
+  const comeBack = () => !document.hidden && afterPaint(drawAgain);
+  if ("oncontextrestored" in canvas) canvas.addEventListener("contextrestored", drawAgain);
+  else document.addEventListener("visibilitychange", comeBack);
+
   return {
     show(options, fonts) {
       wanted = options;
@@ -478,7 +490,7 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
         ready = true;
         outdated ||= early;
         early = false;
-        if (outdated && request === 0 && !queued && !unread) rest();
+        if (outdated) drawAgain();
       });
       if (queued) return;
       if (moves && shown && canMove() && (options.design !== shown.options.design || options.size !== shown.options.size)) {
@@ -502,6 +514,7 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
     dispose() {
       view.disconnect();
       size.disconnect();
+      document.removeEventListener("visibilitychange", comeBack);
       cancelAnimationFrame(request);
       setMoving(canvas, false);
       wanted = undefined;
