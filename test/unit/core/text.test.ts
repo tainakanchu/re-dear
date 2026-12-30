@@ -1,4 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { letterText } from "../../../src/art/messages.ts";
 import { formatDate, formatDateLong } from "../../../src/lib/format.ts";
 import { text } from "../../../src/text.ts";
 
@@ -15,6 +17,12 @@ describe("text", () => {
 
   it("never pits fans against each other", () => {
     expect(strings(text).filter((string) => /參戰|全勤|制霸|資深|老粉|完售/.test(string))).toEqual([]);
+  });
+
+  // In Taiwan that is also what LSD is called, and this page is about concerts.
+  it("never speaks of stamps", () => {
+    const page = readFileSync(new URL("../../../index.html", import.meta.url), "utf8");
+    expect([...strings(text), ...strings(letterText), page].filter((string) => string.includes("郵票"))).toEqual([]);
   });
 
   it("formats dates", () => {

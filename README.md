@@ -1,6 +1,6 @@
 # 回信 Re: Dear
 
-寫給甜約翰 Sweet John 的一封回信。把 2016 到 2026 年去過的場次貼上郵票，做成一張圖，分享到 Instagram。
+寫給甜約翰 Sweet John 的一封回信。選出 2016 到 2026 年去過的場次，做成一張圖，分享到 Instagram。
 
 **這是歌迷的創作，不是官方內容**，和甜約翰、經紀公司都沒有關係，也沒有使用官方的照片、標誌或歌詞。
 
@@ -22,7 +22,7 @@ A fan-made page for the Taiwanese band Sweet John: pick the shows you were at, g
 
 | 欄位 | 說明 |
 | --- | --- |
-| `id` | 日期加城市，例如 `2018-03-17-kaohsiung`。公開後就不再更改，日期訂正時也一樣，因為大家存下來的郵票靠它辨認 |
+| `id` | 日期加城市，例如 `2018-03-17-kaohsiung`。公開後就不再更改，日期訂正時也一樣，因為大家選好的場次是用它記住的 |
 | `tour` | `data/tours.json` 裡的巡演 |
 | `title` | 音樂祭與活動的名稱 |
 | `city`、`venue` | 一律用繁體中文 |
@@ -50,14 +50,14 @@ pnpm build
 
 | 位置 | 內容 |
 | --- | --- |
-| `src/art/` | 郵票圖案，以及把信畫在 canvas 上的程式 |
+| `src/art/` | 每一場的圖案，以及把信畫在 canvas 上的程式 |
 | `src/lib/`、`src/state/` | 清單的分組與搜尋、瀏覽器裡的儲存 |
 | `src/share/` | 分享、存圖、影片檔與貼文文字 |
 | `src/ui/` | 畫面 |
 | `src/text.ts` | 網頁上的所有文字 |
 
-`pnpm dev` 之後打開 `/art.html`，可以一次看到所有郵票和三種信。
+`pnpm dev` 之後打開 `/art.html`，可以一次看到所有圖案和三種信。
 
 ## 素材
 
-郵票圖案是為這個網頁重新畫的。字體來自 Google Fonts，採用 SIL Open Font License：Noto Serif TC、Noto Serif JP、芫荽 Iansui、Klee One、Nothing You Could Do。影片檔用未經修改的 [Mediabunny](https://github.com/Vanilagy/mediabunny) 寫成，採用 MPL-2.0。
+圖案是為這個網頁重新畫的。字體來自 Google Fonts，採用 SIL Open Font License：Noto Serif TC、Noto Serif JP、芫荽 Iansui、Klee One、Nothing You Could Do。影片檔用未經修改的 [Mediabunny](https://github.com/Vanilagy/mediabunny) 寫成，採用 MPL-2.0。
