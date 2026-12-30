@@ -32,11 +32,7 @@ export function Choice<T extends string>(props: ChoiceProps<T>) {
               name={name}
               value={option.value}
               checked={option.value === value}
-              onChange={(event) => {
-                // Where the options scroll sideways, the ones beyond the edge come into reach.
-                event.currentTarget.scrollIntoView({ block: "nearest", inline: "center" });
-                onChange(option.value);
-              }}
+              onChange={() => onChange(option.value)}
             />
             <span>{option.label}</span>
           </label>

@@ -5,6 +5,7 @@ import { store } from "../../state/index.ts";
 import { text } from "../../text.ts";
 import { Choice } from "../Choice.tsx";
 import { glide } from "../motion.ts";
+import { leaveOnEnter } from "../press.ts";
 import { useValue } from "../value.ts";
 import { Actions } from "./Actions.tsx";
 import { CoverStamps } from "./CoverStamps.tsx";
@@ -46,12 +47,6 @@ export function ImagePanel({ notice }: { notice?: ReactNode }) {
       <FilmPlace>
         <LetterView onEmptyCover={() => photoInput.current?.click()} />
       </FilmPlace>
-      {options.design === "cover" && (
-        <>
-          <PhotoPicker input={photoInput} />
-          <CoverStamps />
-        </>
-      )}
       <div className="settings">
         <Choice
           label={image.sizeLabel}
@@ -70,10 +65,17 @@ export function ImagePanel({ notice }: { notice?: ReactNode }) {
             autoComplete="nickname"
             enterKeyHint="done"
             onChange={(event) => store.setName(event.target.value)}
+            onKeyDown={leaveOnEnter}
           />
         </label>
         {missing !== "stamp" && options.design !== "letter" && <p className="hint">{image.tapHint}</p>}
       </div>
+      {options.design === "cover" && (
+        <>
+          <PhotoPicker input={photoInput} />
+          <CoverStamps />
+        </>
+      )}
       <Actions notice={notice} />
       <Finished />
     </div>

@@ -32,10 +32,11 @@
   --time-move: 420ms;
   --time-page: 600ms;
 
-  /* Heights of what stays in view while the list scrolls. */
+  /* Heights of what stays in view while the list scrolls, and of what the quiet bar covers for a moment. */
   --tools: 60px;
   --rail: 45px;
   --bar: calc(68px + env(safe-area-inset-bottom));
+  --notice: 52px;
 }
 
 :root:has(.picker[data-spanning="true"]) {
@@ -44,13 +45,9 @@
 
 @media (min-width: 960px) {
   :root {
-    --tools: 108px;
     --rail: 0px;
     --bar: 0px;
-  }
-
-  :root:has(.picker[data-spanning="true"]) {
-    --tools: 64px;
+    --notice: calc(var(--frame) + 60px);
   }
 }
 
@@ -74,6 +71,8 @@
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* What gets the focus never ends up under the bar. */
+  scroll-padding-bottom: calc(var(--bar) + 8px);
 }
 
 html:has(dialog[open]) {
@@ -137,7 +136,8 @@ button {
 
 button,
 a,
-label {
+label,
+.letter-paper {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
 }
@@ -149,6 +149,11 @@ label {
 :focus-visible {
   outline: 3px solid var(--ink);
   outline-offset: 3px;
+}
+
+/* Safari also draws the ring where the focus is moved after a tap, as when the letter opens. */
+[data-pressed] :is(button, a):focus-visible {
+  outline-color: transparent;
 }
 
 .for-readers,
@@ -185,6 +190,12 @@ label {
 .more p {
   overflow-wrap: anywhere;
   word-break: keep-all;
+}
+
+/* What people type may be one long word. */
+:is(.own-show, .quiet) p,
+.take-off {
+  overflow-wrap: anywhere;
 }
 
 .problem {
@@ -642,33 +653,43 @@ textarea:focus-visible {
 
 .start button span {
   display: block;
-  white-space: nowrap;
 }
 
 .start button span + span {
   font: 500 14px/1.3 var(--serif);
 }
 
-.start .start-all {
-  justify-self: end;
+.start-line {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.start-line button {
+  flex: none;
   min-height: 44px;
   padding: 0 14px;
 }
 
-/* Search and areas */
-
-/* On a phone only the search stays; the areas scroll away with the list. */
-.tools {
-  display: contents;
+/* The longest title stands in the second column and gets as much room as it needs. */
+@media (max-width: 479px) {
+  .start {
+    grid-template-columns: 1fr fit-content(62%);
+  }
 }
 
-.tools-line {
+/* Search and areas */
+
+/* It stays while the list scrolls; the areas below it scroll away. */
+.tools {
   position: sticky;
   z-index: 3;
   top: 0;
   display: flex;
   gap: 8px;
-  height: var(--tools);
+  height: 60px;
   margin: 20px calc(-1 * var(--gutter)) 0;
   padding: 6px var(--gutter);
   background: var(--paper);
@@ -732,20 +753,10 @@ textarea:focus-visible {
   font-weight: 700;
 }
 
-.areas {
-  min-width: 0;
-  margin: 0 calc(-1 * var(--gutter));
-}
-
+/* All of them are in sight, however many cities there are. */
 .areas .choice {
-  gap: 6px;
-  overflow-x: auto;
-  padding: 0 var(--gutter);
-  scrollbar-width: none;
-}
-
-.areas .choice::-webkit-scrollbar {
-  display: none;
+  flex-wrap: wrap;
+  gap: 0 4px;
 }
 
 .areas label,
@@ -755,7 +766,7 @@ textarea:focus-visible {
 }
 
 .areas label > span {
-  padding: 0 14px;
+  padding: 0 8px;
   border-color: transparent;
   background: transparent;
 }
@@ -816,15 +827,17 @@ textarea:focus-visible {
   scroll-margin-top: calc(var(--tools) + var(--rail));
 }
 
-/* What gets the focus never ends up under the rows and the bar that stay in view. */
-.list :is(button, input, select),
-.footer :is(a, button) {
-  scroll-margin-block: calc(var(--tools) + var(--rail) + 8px) calc(var(--bar) + 8px);
+/* Nor under the rows above the list. What has just been tapped stays clear of the quiet bar that tells about it, but
+   moves no further than that: a finger on its way to the next one must not land in the row below. */
+.list :is(button, input, select, .own-show) {
+  scroll-margin-block: calc(var(--tools) + var(--rail) + 8px) var(--notice);
 }
 
-/* With few results the page would get too short to keep the search field at the top. */
+/* With few results the page would get too short to keep the search field at the top. And the browser must not move the
+   page to keep a later result in its place when those before it are gone. */
 .picker[data-spanning="true"] .list {
   min-height: calc(100svh - var(--tools));
+  overflow-anchor: none;
 }
 
 .year {
@@ -925,7 +938,8 @@ textarea:focus-visible {
 .stamps,
 .single {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+  /* However large the text, a date has room: ch grows with it. */
+  grid-template-columns: repeat(auto-fill, minmax(max(72px, 7ch), 1fr));
   gap: 10px 6px;
 }
 
@@ -1077,7 +1091,7 @@ textarea:focus-visible {
   font-size: 17px;
 }
 
-.picker[data-spanning="true"] .festivals h4 {
+.festivals h4:not(:has(.fold)) {
   padding-bottom: 6px;
   border-bottom: 1px solid var(--mist);
 }
@@ -1373,11 +1387,15 @@ textarea:focus-visible {
   }
 }
 
-/* The letter with everything that can be done with it */
+/* The letter with everything that can be done with it: the settings beside it, the rest below */
 
 .panel {
   display: grid;
   gap: 16px;
+}
+
+.panel :is(.photo, .cover-stamps, .share, .more, .finished) {
+  grid-column: 1 / -1;
 }
 
 .letter-view {
@@ -1404,22 +1422,29 @@ textarea:focus-visible {
   pointer-events: none;
 }
 
+/* It goes on over the settings beside the letter. */
 .take-off {
   position: absolute;
-  z-index: 1;
+  z-index: 2;
   display: flex;
-  margin-block: 8px;
   gap: 12px;
   align-items: center;
+  width: max-content;
+  max-width: 240px;
+  margin-block: 8px;
   padding: 0 4px 0 14px;
   background: var(--white);
   box-shadow: var(--shadow);
   outline: 1px solid var(--ink);
   font: 500 15px/1.3 var(--serif);
-  white-space: nowrap;
+}
+
+.take-off span {
+  padding: 8px 0;
 }
 
 .take-off button {
+  flex: none;
   min-width: 56px;
   min-height: 48px;
   font: 700 16px/1 var(--sans);
@@ -1432,6 +1457,25 @@ textarea:focus-visible {
   display: grid;
   gap: 16px;
   align-content: start;
+}
+
+/* There is room beside the letter: the options stand one below the other. */
+:is(.settings, .side .designs) .switch {
+  grid-auto-rows: 1fr;
+  grid-auto-flow: row;
+}
+
+:is(.settings, .side .designs) .switch label + label {
+  box-shadow: 0 -1px var(--mist);
+}
+
+:is(.settings, .side .designs) .switch-mark {
+  grid-row: var(--at) / span 1;
+  grid-column: auto;
+}
+
+.settings .hint {
+  text-wrap: balance;
 }
 
 .photo {
@@ -1454,17 +1498,15 @@ textarea:focus-visible {
   min-width: 0;
 }
 
+/* As many rows as it takes for all that are on the cover, and the beginning of the next one. */
 .cover-stamps > div {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
   gap: 8px;
+  max-height: 250px;
   margin: 0 -8px;
   padding: 8px 8px 12px;
-  overflow-x: auto;
-}
-
-.cover-stamps .stamp {
-  flex: none;
-  width: 80px;
+  overflow-y: auto;
 }
 
 /* Lets the share button stay in view inside the scrolling panel. */
@@ -1479,6 +1521,8 @@ textarea:focus-visible {
   margin: 0 -8px;
   padding: 8px;
   background: var(--paper);
+  /* Otherwise Chromium draws a hairline at its edge where the pixels of the page are not whole ones of the screen. */
+  will-change: transform;
 }
 
 .share > .button {
@@ -1563,11 +1607,6 @@ textarea:focus-visible {
     overflow-y: auto;
   }
 
-  .side .cover-stamps > div {
-    flex-wrap: wrap;
-    max-height: 250px;
-  }
-
   .side h2 {
     margin-bottom: 12px;
     font-size: 22px;
@@ -1586,24 +1625,6 @@ textarea:focus-visible {
     grid-area: 2 / 2;
   }
 
-  .side :is(.photo, .cover-stamps, .share, .more, .finished) {
-    grid-column: 1 / -1;
-  }
-
-  .side .switch {
-    grid-auto-rows: 1fr;
-    grid-auto-flow: row;
-  }
-
-  .side .switch label + label {
-    box-shadow: 0 -1px var(--mist);
-  }
-
-  .side .switch-mark {
-    grid-row: var(--at) / span 1;
-    grid-column: auto;
-  }
-
   .picker {
     display: grid;
     grid-template-columns: 64px minmax(0, 1fr);
@@ -1612,26 +1633,6 @@ textarea:focus-visible {
 
   .picker > :not(.rail, .list) {
     grid-column: 1 / -1;
-  }
-
-  .tools {
-    position: sticky;
-    z-index: 3;
-    top: 0;
-    display: grid;
-    align-content: start;
-    gap: 4px;
-    height: var(--tools);
-    margin-top: 20px;
-    padding-top: 8px;
-    background: var(--paper);
-  }
-
-  .tools-line {
-    position: static;
-    height: auto;
-    margin: 0;
-    padding: 0;
   }
 
   .picker .list {
@@ -1791,9 +1792,31 @@ textarea:focus-visible {
   background: var(--paper);
 }
 
-/* Narrow enough that the settings below it are in sight. */
-.letter-dialog .letter-view {
-  width: clamp(200px, calc((100dvh - 344px) * 0.5625), 100%);
+/* The letter is as large as it can be with everything around it in sight: the settings beside it, the rest below. */
+.letter-dialog .panel {
+  --rest: 258px;
+  --letter: calc((100dvh - var(--top) - var(--bottom) - var(--rest)) * 0.5625);
+
+  grid-template-columns: min(100% - 120px, max(180px, var(--letter))) minmax(0, 1fr);
+  column-gap: 12px;
+}
+
+/* The button for the photo comes first of all. */
+.letter-dialog .panel:has(.photo) {
+  --rest: 282px;
+}
+
+.letter-dialog .designs {
+  grid-column: 1 / -1;
+}
+
+.letter-dialog .settings {
+  font-size: 15px;
+}
+
+.letter-dialog .settings .choice label > span {
+  padding: 0 4px;
+  white-space: normal;
 }
 
 .letter-dialog .panel > :last-child {
@@ -1891,6 +1914,104 @@ textarea:focus-visible {
   pointer-events: none;
 }
 
+/* A low window: a phone on its side, or a page that is zoomed a lot. Only one row stays above the list, the years, or the
+   search while it is used. The keyboard of a phone can make a window low, too: what has the focus must not jump then. */
+@media (max-height: 480px) and (max-width: 959px) {
+  :root {
+    --bar: calc(52px + env(safe-area-inset-bottom));
+  }
+
+  :root:not(:has(.picker[data-spanning="true"], .tools:focus-within)) {
+    --tools: 0px;
+  }
+
+  .picker:not([data-spanning="true"]) > .tools:not(:focus-within) {
+    position: static;
+  }
+
+  .bar-letter,
+  .bar > .button {
+    min-height: 44px;
+  }
+
+  .bar-letter .preview {
+    height: 44px;
+  }
+
+  /* The share button leaves its room to the field that is typed in. */
+  .letter-dialog .panel:has(input[type="text"]:focus) .share {
+    position: relative;
+  }
+}
+
+@media (max-height: 260px) {
+  :root {
+    --rail: 0px;
+  }
+
+  .rail {
+    position: static;
+  }
+
+  .letter-dialog .share {
+    position: relative;
+  }
+}
+
+/* A phone on its side has room for the quiet bar between the two buttons, and for the letter at its full height next to
+   the settings and to all that can be done with it. */
+@media (max-height: 480px) and (min-width: 560px) and (max-width: 959px) {
+  :root {
+    --notice: 0px;
+  }
+
+  .quiet:not(.share *) {
+    --over: calc(2px + env(safe-area-inset-bottom));
+
+    z-index: 6;
+    right: calc(var(--right) + 216px);
+    left: calc(var(--left) + 96px);
+    max-width: none;
+    font-size: 14px;
+  }
+
+  .quiet:not(.share *) p {
+    padding: 0;
+  }
+
+  .letter-dialog .panel {
+    --letter: calc((100dvh - var(--top) - var(--bottom) - 60px) * 0.5625);
+
+    grid-template: auto 1fr / max(120px, var(--letter)) minmax(0, 1fr) minmax(0, 1fr);
+    gap: 12px 20px;
+  }
+
+  .letter-dialog .letter-view {
+    grid-area: 1 / 1 / span 2;
+  }
+
+  .letter-dialog :is(.designs, .settings) {
+    grid-column: 2;
+  }
+
+  .letter-dialog .settings > :is(div, label) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+  }
+
+  .letter-dialog .settings .field-label {
+    margin: 0;
+  }
+
+  .letter-dialog .actions {
+    display: block;
+    grid-area: 1 / 3 / span 2;
+    margin-top: -8px;
+  }
+}
+
 /* Footer */
 
 .footer {
@@ -1953,5 +2074,26 @@ textarea:focus-visible {
 
   .row:hover .row-place {
     border-color: var(--ink);
+  }
+}
+
+/* Safari before version 16 knows neither sizes in shares of the stamp nor this way of clipping. */
+@supports not (width: 1cqi) {
+  .stamp-paper {
+    padding: 0 0 5px 7px;
+  }
+
+  .stamp-title {
+    font: 700 14px/1.1 var(--serif);
+  }
+
+  .stamp-date {
+    font: 500 13px/1 var(--serif);
+  }
+
+  .cover,
+  .letter-dialog,
+  .room[data-away="true"] > .room-edge {
+    overflow: hidden;
   }
 }

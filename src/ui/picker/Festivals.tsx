@@ -13,7 +13,7 @@ import { Fold } from "./Fold.tsx";
 interface FestivalsProps {
   year: number;
   festivals: readonly Show[];
-  /** Search results are always in view; otherwise a year stays folded until it is opened. */
+  /** They cannot be folded away; otherwise they are until somebody unfolds them. */
   alwaysOpen: boolean;
 }
 
@@ -58,7 +58,13 @@ export const Festivals = memo(function Festivals({ year, festivals, alwaysOpen }
 const Row = memo(function Row({ show }: { show: Show }) {
   const on = useStore((state) => state.shows.includes(show.id));
   return (
-    <button type="button" className="row" aria-pressed={on} title={show.venue} onClick={() => toggleShow(show.id)}>
+    <button
+      type="button"
+      className="row"
+      aria-pressed={on}
+      title={show.venue}
+      onClick={({ currentTarget }) => toggleShow(show.id, currentTarget)}
+    >
       <span className="row-place" data-stamp={show.id}>
         <Laid on={on} className="row-mark">
           <Icon name="check" />

@@ -14,7 +14,7 @@ export const Stamp = memo(function Stamp({ show: { id, city, date, venue } }: { 
       className="stamp"
       aria-pressed={on}
       title={`${formatDateLong(date)} ${venue}`}
-      onClick={() => toggleShow(id)}
+      onClick={({ currentTarget }) => toggleShow(id, currentTarget)}
     >
       <StampFace item={listedItem(id)} title={city} on={on} />
     </button>

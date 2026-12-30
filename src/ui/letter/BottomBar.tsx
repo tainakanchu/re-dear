@@ -1,9 +1,9 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef } from "react";
 import { text } from "../../text.ts";
 import { hush, say } from "../quiet.ts";
 import { useValue } from "../value.ts";
 import { dropFilm } from "./film.ts";
-import { letter, sent, share } from "./letter.ts";
+import { hidePage, letter, letterOnPage, sent, share } from "./letter.ts";
 import { LetterDialog } from "./LetterDialog.tsx";
 import { Preview } from "./Preview.tsx";
 import type { Stage } from "./stage.ts";
@@ -12,14 +12,24 @@ import { useSheet } from "./useSheet.ts";
 
 /** On phones: the letter in small, always in reach. */
 export function BottomBar() {
-  const { options, missing, png, slow, failed } = useValue(letter);
+  const { missing, png, slow, failed } = useValue(letter);
   const sheet = useSheet();
   const bar = useRef<HTMLDivElement>(null);
   const small = useRef<HTMLSpanElement>(null);
   const stage = useRef<Stage>(null);
-  const shown = useArrivals(options, bar, small);
+  const shown = useArrivals(useValue(letterOnPage).options, bar, small);
 
   useEffect(() => sent.subscribe(() => stage.current?.post()), []);
+
+  useLayoutEffect(() => {
+    if (!sheet.open) return;
+    hidePage(true);
+    return () => hidePage(false);
+  }, [sheet.open]);
+
+  useEffect(() => {
+    if (png || failed) hush(text.image.rendering);
+  }, [png, failed]);
 
   // Before the first stamp there is no letter to keep in reach.
   const away = missing === "stamp" && !sheet.open;

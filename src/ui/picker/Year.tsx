@@ -26,7 +26,12 @@ export const Year = memo(function Year({ id, group, spanning }: YearProps) {
         );
       })}
       {group.festivals.length > 0 && (
-        <Festivals year={group.year} festivals={group.festivals} alwaysOpen={spanning} />
+        // Folded lines alone would look as if there was nothing to pick in this year.
+        <Festivals
+          year={group.year}
+          festivals={group.festivals}
+          alwaysOpen={spanning || group.tours.length === 0}
+        />
       )}
     </section>
   );

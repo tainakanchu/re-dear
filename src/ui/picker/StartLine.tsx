@@ -10,10 +10,12 @@ interface StartLineProps {
 export function StartLine({ era, onChoose }: StartLineProps) {
   return (
     <div className="start" role="group" aria-labelledby="start-question">
-      <p id="start-question">{text.picker.startQuestion}</p>
-      <button type="button" className="start-all" aria-pressed={era === null} onClick={() => onChoose(null)}>
-        {text.picker.fromBeginning}
-      </button>
+      <div className="start-line">
+        <p id="start-question">{text.picker.startQuestion}</p>
+        <button type="button" aria-pressed={era === null} onClick={() => onChoose(null)}>
+          {text.picker.fromBeginning}
+        </button>
+      </div>
       {albums.map(({ id, title, year }) => (
         <button key={id} type="button" aria-pressed={era === id} onClick={() => onChoose(id)}>
           <span>{title}</span>

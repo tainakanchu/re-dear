@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { albumById, shows, tourById } from "../../../shared/data.ts";
 import { OWN_MOTIFS } from "../../../shared/types.ts";
 import { buildPicker, DOORS, type Filters } from "../../lib/picker.ts";
+import { createOwnShowMatcher } from "../../lib/search.ts";
 import { store } from "../../state/index.ts";
 import { text } from "../../text.ts";
 import { Choice } from "../Choice.tsx";
@@ -124,6 +125,18 @@ export function Picker() {
     arrive(1);
   }
 
+  function searchAll() {
+    filter({ onlySelected: false });
+    // The button is gone. The next key goes on from the first result.
+    list.current?.querySelector("h3")?.focus({ preventScroll: true });
+  }
+
+  /** What has been entered by hand is listed, even if it got another name than the one that was searched for. */
+  function keepListed(id: string) {
+    const saved = store.getState().own.find((show) => show.id === id);
+    if (query && saved && !createOwnShowMatcher(query)(saved)) filter({ query: saved.title });
+  }
+
   const inTaiwan = filters.door === "tw" && !spanning;
   const query = filters.query.trim();
   const nothing = view.matches === 0 && !(unfolded && earlier.length > 0);
@@ -188,9 +201,9 @@ export function Picker() {
           <button
             type="button"
             className="button button-plain"
-            onClick={() => setForm({ title: query })}
+            onClick={filters.onlySelected ? searchAll : () => setForm({ title: query })}
           >
-            {picker.addFromSearch}
+            {filters.onlySelected ? picker.searchAll : picker.addFromSearch}
           </button>
         )}
         {inTaiwan && (
@@ -199,7 +212,7 @@ export function Picker() {
             <Icon name="right" />
           </button>
         )}
-        {(!nothing || form) && <OwnShows own={view.own} form={form} onForm={setForm} />}
+        {(!nothing || form) && <OwnShows own={view.own} form={form} onForm={setForm} onSaved={keepListed} />}
       </div>
     </section>
   );

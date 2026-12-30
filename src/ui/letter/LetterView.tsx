@@ -15,6 +15,8 @@ interface Picked {
   stamp: PlacedStamp;
   /** The letter it was picked on; on any other letter the stamp may lie elsewhere. */
   options: Options;
+  /** How many times as wide as the letter the room for the slip is, which goes on beside it. */
+  room: number;
 }
 
 /** The preview, where a tap on a stamp offers to take it off. */
@@ -48,10 +50,11 @@ export function LetterView({ onEmptyCover }: { onEmptyCover: () => void }) {
     const x = ((event.clientX - box.left) / box.width) * width;
     const y = ((event.clientY - box.top) / box.height) * height;
     const stamp = stampAt(stamps.current, x, y);
-    setPicked(stamp ? { stamp, options } : null);
+    const room = (event.currentTarget.closest(".panel")?.clientWidth ?? box.width) / box.width;
+    setPicked(stamp ? { stamp, options, room } : null);
   }
 
-  const stamp = picked?.options === options ? picked.stamp : undefined;
+  const { stamp, room = 1 } = picked?.options === options ? picked : {};
   const item = stamp && options.items.find(({ id }) => id === stamp.id);
 
   return (
@@ -72,7 +75,7 @@ export function LetterView({ onEmptyCover }: { onEmptyCover: () => void }) {
               rotate: `${stamp.angle}deg`,
             }}
           />
-          <div className="take-off" style={slipPlace(stamp, width, height)}>
+          <div className="take-off" style={slipPlace(stamp, width, height, room)}>
             <span>
               {showName(item)} {formatDate(item.date)}
             </span>
@@ -96,13 +99,13 @@ export function LetterView({ onEmptyCover }: { onEmptyCover: () => void }) {
   );
 }
 
-/** Under the stamp, or above it near the lower edge, and never past the sides. */
-function slipPlace({ x, y, w, h }: PlacedStamp, width: number, height: number) {
+/** Under the stamp, or above it near the lower edge, and never past the sides of its room. */
+function slipPlace({ x, y, w, h }: PlacedStamp, width: number, height: number, room: number) {
   const across = Math.min(100, Math.max(0, ((x + w / 2) / width) * 100));
   const below = (y + h) / height < 0.8;
   return {
     left: `${across}%`,
-    transform: `translateX(-${across}%)`,
+    transform: `translateX(-${across / room}%)`,
     ...(below ? { top: `${((y + h) / height) * 100}%` } : { bottom: `${(1 - y / height) * 100}%` }),
   };
 }

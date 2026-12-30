@@ -9,6 +9,7 @@ import {
   type SaveResult,
   type ShareResult,
 } from "../../share/image.ts";
+import { isMeantSince } from "../press.ts";
 import { createValue } from "../value.ts";
 import { letter, type Options } from "./letter.ts";
 
@@ -39,8 +40,6 @@ export const filming = createValue<Filming>(NOTHING);
 
 /** When the large button and those in the row below it last changed what they do. */
 const changed = { large: -Infinity, row: -Infinity };
-/** So soon after a change a tap was aimed at what the button did before, or it is the second one of a double tap. */
-const AIMING_MS = 500;
 
 function show(next: Filming): void {
   const { stage } = filming.get();
@@ -51,8 +50,8 @@ function show(next: Filming): void {
 }
 
 /** Whether a tap was meant for what the button does now. */
-export const isMeant = (button: keyof typeof changed, { timeStamp }: { timeStamp: number }): boolean =>
-  timeStamp - changed[button] > AIMING_MS;
+export const isMeant = (button: keyof typeof changed, tap: { timeStamp: number }): boolean =>
+  isMeantSince(changed[button], tap);
 
 const filmFile = (video: Blob) => new File([video], "re-dear.mp4", { type: "video/mp4" });
 

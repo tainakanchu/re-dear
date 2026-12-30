@@ -135,6 +135,11 @@ export function cascade(elements: Iterable<Element>): void {
   });
 }
 
+/** Moves the page just as far as it takes to have something clear of all that lies over the list. */
+export function reveal(element: Element): void {
+  element.scrollIntoView({ block: "nearest", behavior: milliseconds("short") > 0 ? "smooth" : "auto" });
+}
+
 /** Ends every movement, so that the page can be scrolled to where something will be. */
 export function settle(): void {
   for (const animation of document.getAnimations()) animation.finish();

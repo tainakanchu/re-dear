@@ -18,7 +18,7 @@ export const Single = memo(function Single({ show, tour }: { show: Show; tour: T
       className="single"
       aria-pressed={on}
       title={formatDateLong(date)}
-      onClick={() => toggleShow(id)}
+      onClick={({ currentTarget }) => toggleShow(id, currentTarget)}
     >
       <span className="stamp">
         <StampFace item={listedItem(id)} title={city} on={on} />

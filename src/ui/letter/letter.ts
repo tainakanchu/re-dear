@@ -63,6 +63,23 @@ function read(): Letter {
 /** The letter as it stands, with the picture of it that is kept ready to send. */
 export const letter = createValue<Letter>(read());
 
+/** The letter as the page itself shows it. */
+export const letterOnPage = createValue(letter.get());
+
+let hidden = false;
+
+function follow(): void {
+  if (!hidden) letterOnPage.set(letter.get());
+}
+
+letter.subscribe(follow);
+
+/** While the sheet lies over the page, the letters behind it wait: drawing them would only hold up the one on it. */
+export function hidePage(next: boolean): void {
+  hidden = next;
+  follow();
+}
+
 /** Something else every time the letter has gone out to another app. */
 export const sent = createValue<object | null>(null);
 

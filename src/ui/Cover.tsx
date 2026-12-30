@@ -4,7 +4,7 @@ import { imageSize, loadLetterFonts } from "../art/letter.ts";
 import { isInsideApp } from "../share/image.ts";
 import { text } from "../text.ts";
 import { ByHand } from "./ByHand.tsx";
-import { letter } from "./letter/letter.ts";
+import { letterOnPage } from "./letter/letter.ts";
 import { Preview } from "./letter/Preview.tsx";
 import type { Stage } from "./letter/stage.ts";
 import { beginWhen, opening } from "./opening.ts";
@@ -27,7 +27,7 @@ const sample = ["envelope", "road", "rabbit", "lips", "car", "cloud"]
 
 /** The first screen, composed like a record sleeve: a wide frame, few words, one picture. */
 export function Cover() {
-  const { options, missing } = useValue(letter);
+  const { options, missing } = useValue(letterOnPage);
   const shown = useMemo(() => {
     if (missing === "stamp") return { ...options, items: sample, design: "stamps" as const };
     return missing === "photo" ? { ...options, design: "stamps" as const } : options;

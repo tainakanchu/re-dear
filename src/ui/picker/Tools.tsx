@@ -4,6 +4,7 @@ import { doorAreas, type Filters } from "../../lib/picker.ts";
 import { text } from "../../text.ts";
 import { Choice } from "../Choice.tsx";
 import { Icon } from "../icons.tsx";
+import { leaveOnEnter } from "../press.ts";
 
 interface ToolsProps {
   filters: Filters;
@@ -13,7 +14,7 @@ interface ToolsProps {
 
 const { picker } = text;
 
-/** Search, areas and "only selected"; stays at the top while the list scrolls. */
+/** Search and "only selected", which stay at the top while the list scrolls, and the areas, which do not. */
 export function Tools({ filters, spanning, onFilter }: ToolsProps) {
   const { query, door, area, onlySelected } = filters;
   const areas = useMemo(
@@ -21,8 +22,8 @@ export function Tools({ filters, spanning, onFilter }: ToolsProps) {
     [door],
   );
   return (
-    <div className="tools">
-      <div className="tools-line">
+    <>
+      <div className="tools">
         <Search query={query} onSearch={(next) => onFilter({ query: next })} />
         <button
           type="button"
@@ -43,7 +44,7 @@ export function Tools({ filters, spanning, onFilter }: ToolsProps) {
           onChange={(value) => onFilter({ area: value || null })}
         />
       )}
-    </div>
+    </>
   );
 }
 
@@ -74,12 +75,7 @@ function Search({ query, onSearch }: { query: string; onSearch: (query: string) 
           else settle(value);
         }}
         onCompositionEnd={(event) => settle(event.currentTarget.value)}
-        onKeyDown={(event) => {
-          // The results are there already; Enter only puts the keyboard of a phone away.
-          // Safari sends the Enter that confirms a composed word after the composition, marked only by its code.
-          const confirming = event.nativeEvent.isComposing || event.keyCode === 229;
-          if (event.key === "Enter" && !confirming) event.currentTarget.blur();
-        }}
+        onKeyDown={leaveOnEnter}
       />
       {(composing ?? query) !== "" && (
         <button type="button" aria-label={picker.clearSearch} onClick={() => settle("")}>

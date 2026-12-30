@@ -47,6 +47,7 @@ export const text = {
     sharedBill: (acts: string) => `同台：${acts}`,
     guests: (acts: string) => `嘉賓：${acts}`,
     noResults: "沒有符合的場次。",
+    searchAll: "搜尋全部場次",
     addFromSearch: "自己加這一場",
   },
   own: {

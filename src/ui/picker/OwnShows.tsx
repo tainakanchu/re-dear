@@ -1,10 +1,12 @@
 import { useRef } from "react";
+import { flushSync } from "react-dom";
 import { OWN_MOTIFS, type OwnShow } from "../../../shared/types.ts";
 import { SceneSvg } from "../../art/SceneSvg.tsx";
 import { formatDate } from "../../lib/format.ts";
 import type { OwnShowInput } from "../../lib/own.ts";
 import { store } from "../../state/index.ts";
 import { text } from "../../text.ts";
+import { reveal } from "../motion.ts";
 import { say } from "../quiet.ts";
 import { takeOff } from "../shows.ts";
 import { stampPicture } from "../stampPicture.ts";
@@ -18,27 +20,35 @@ interface OwnShowsProps {
   own: readonly OwnShow[];
   form: OwnFormState;
   onForm: (form: OwnFormState) => void;
+  /** Told the id of a show that has just been added or changed. */
+  onSaved: (id: string) => void;
 }
 
 /** Kept for the next show: people often add several of the same year. */
 const lastYear = createValue("");
 
 /** Shows the list does not have, added by the visitor. */
-export function OwnShows({ own, form, onForm }: OwnShowsProps) {
+export function OwnShows({ own, form, onForm, onSaved }: OwnShowsProps) {
   const year = useValue(lastYear);
   const section = useRef<HTMLElement>(null);
 
-  function close() {
-    onForm(null);
+  /** Closes the form. The page may get a good deal shorter, and the show or the prompt in its place comes into sight. */
+  function close(id?: string) {
+    flushSync(() => onForm(null));
+    const { current } = section;
     // The form goes away with the focus in it.
-    section.current?.focus({ preventScroll: true });
+    current?.focus({ preventScroll: true });
+    const stamp = id && current?.querySelector(`[data-stamp="${CSS.escape(id)}"]`);
+    const instead = stamp ? stamp.closest(".own-show") : current?.querySelector(".own-prompt");
+    if (instead) reveal(instead);
   }
 
   function add(input: OwnShowInput) {
     const id = store.addOwn(input);
     if (!id) return;
     lastYear.set(input.date.slice(0, 4));
-    close();
+    onSaved(id);
+    close(id);
     say(text.quiet.stamped(input.title, formatDate(input.date)), () => store.remove(id));
   }
 
@@ -55,10 +65,11 @@ export function OwnShows({ own, form, onForm }: OwnShowsProps) {
                     heading={text.own.editHeading}
                     submitLabel={text.own.save}
                     start={show}
-                    onCancel={close}
+                    onCancel={() => close(show.id)}
                     onSubmit={(input) => {
                       store.editOwn(show.id, input);
-                      close();
+                      onSaved(show.id);
+                      close(show.id);
                     }}
                   />
                 ) : (
@@ -75,7 +86,7 @@ export function OwnShows({ own, form, onForm }: OwnShowsProps) {
           heading={text.own.addHeading}
           submitLabel={text.own.add}
           start={{ date: year, title: form.title, city: "", motif: OWN_MOTIFS[0] }}
-          onCancel={close}
+          onCancel={() => close()}
           onSubmit={add}
         />
       ) : (

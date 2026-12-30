@@ -1,5 +1,6 @@
 import { useRef, useState } from "react";
 import { text } from "../text.ts";
+import { isMeantSince } from "./press.ts";
 import { hush, notice } from "./quiet.ts";
 import { useStay } from "./useStay.ts";
 import { useValue } from "./value.ts";
@@ -20,7 +21,9 @@ export function QuietBar() {
       {undo && (
         <button
           type="button"
-          onClick={() => {
+          onClick={(event) => {
+            // It may have come to where a finger was on its way to the next stamp.
+            if (!isMeantSince(said.since, event)) return;
             undo();
             hush();
           }}

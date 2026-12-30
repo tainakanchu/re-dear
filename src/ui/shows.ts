@@ -4,6 +4,7 @@ import { formatDate } from "../lib/format.ts";
 import { selectionItems, type SelectionItem } from "../lib/picker.ts";
 import { store } from "../state/index.ts";
 import { text } from "../text.ts";
+import { reveal } from "./motion.ts";
 import { say } from "./quiet.ts";
 
 /** Every listed show in the form that the drawings and the messages use. */
@@ -26,13 +27,15 @@ export function takeOff(item: StampItem): void {
   if (undo) say(text.quiet.removed(showName(item), formatDate(item.date)), undo);
 }
 
-/** One tap on a listed show. */
-export function toggleShow(id: string): void {
+/** One tap on the button of a listed show. */
+export function toggleShow(id: string, button: Element): void {
   const item = listedItem(id);
   if (store.getState().shows.includes(id)) {
     takeOff(item);
-    return;
+  } else {
+    store.toggle(id);
+    say(text.quiet.stamped(showName(item), formatDate(item.date)), () => store.remove(id));
   }
-  store.toggle(id);
-  say(text.quiet.stamped(showName(item), formatDate(item.date)), () => store.remove(id));
+  // What is said about it must not lie on it, nor on its neighbours that are tapped next.
+  reveal(button);
 }
