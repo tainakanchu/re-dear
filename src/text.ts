@@ -8,6 +8,13 @@ import type { Door } from "./lib/picker.ts";
 
 export const OFFICIAL_SITE_URL = "https://sweetjohnband.com";
 
+/** Where to find the fan who made the page, and its code. */
+export const MAKER_LINKS = {
+  "tainakanchu.com": "https://tainakanchu.com",
+  Instagram: "https://www.instagram.com/tainakanchu/",
+  GitHub: "https://github.com/tainakanchu/re-dear",
+};
+
 export const text = {
   common: { close: "關閉", cancel: "取消" },
   cover: {
@@ -175,5 +182,6 @@ export const text = {
     clearConfirm: "要清除選好的場次、自己加的場次和暱稱嗎？清除後無法復原。",
     clearSure: "確定清除",
     cleared: "已清除。",
+    madeBy: "製作：tainakanchu",
   },
 };

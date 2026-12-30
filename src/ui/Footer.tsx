@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { store } from "../state/index.ts";
-import { OFFICIAL_SITE_URL, text } from "../text.ts";
+import { MAKER_LINKS, OFFICIAL_SITE_URL, text } from "../text.ts";
 import { setPhoto } from "./letter/letter.ts";
 import { hush } from "./quiet.ts";
 
@@ -17,6 +17,14 @@ export function Footer() {
       <h2>{footer.privacyHeading}</h2>
       <p>{footer.privacy}</p>
       <Clear />
+      <p className="credit">
+        <span>{footer.madeBy}</span>
+        {Object.entries(MAKER_LINKS).map(([name, address]) => (
+          <a key={name} href={address}>
+            {name}
+          </a>
+        ))}
+      </p>
     </footer>
   );
 }

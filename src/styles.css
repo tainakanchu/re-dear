@@ -2204,6 +2204,18 @@ textarea:focus-visible {
   margin: 12px 20px 0 0;
 }
 
+/* Who made the page: its last lines. */
+.credit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin-top: 24px;
+}
+
+.credit span {
+  flex-basis: 100%;
+}
+
 @media (hover: hover) {
   .button:not(.button-plain, [data-waiting="true"]):hover {
     background: var(--salmon-deep);
