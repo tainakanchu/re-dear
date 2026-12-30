@@ -1911,7 +1911,6 @@ textarea:focus-visible {
 
 .film-play[data-playing="true"]:not(:focus-visible) {
   opacity: 0;
-  pointer-events: none;
 }
 
 /* A low window: a phone on its side, or a page that is zoomed a lot. Only one row stays above the list, the years, or the
@@ -2052,6 +2051,11 @@ textarea:focus-visible {
 
   .button-plain:hover {
     background: var(--salmon);
+  }
+
+  /* On pink. */
+  .clear .button-plain:hover {
+    background: var(--salmon-deep);
   }
 
   .text-button:hover {

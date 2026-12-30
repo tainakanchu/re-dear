@@ -127,8 +127,8 @@ export function Picker() {
 
   function searchAll() {
     filter({ onlySelected: false });
-    // The button is gone. The next key goes on from the first result.
-    list.current?.querySelector("h3")?.focus({ preventScroll: true });
+    // The button is gone. The next key goes on from the first result, or from the button that is there instead.
+    list.current?.querySelector<HTMLElement>("h3, .button")?.focus({ preventScroll: true });
   }
 
   /** What has been entered by hand is listed, even if it got another name than the one that was searched for. */
@@ -199,6 +199,8 @@ export function Picker() {
         </p>
         {nothing && query && !form && (
           <button
+            // Two buttons, not one that changes: a double tap on the first must not press the second.
+            key={String(filters.onlySelected)}
             type="button"
             className="button button-plain"
             onClick={filters.onlySelected ? searchAll : () => setForm({ title: query })}

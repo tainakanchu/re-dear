@@ -28,9 +28,13 @@ function Clear() {
     return (
       <div className="clear" role="group" aria-labelledby="clear-question">
         <p id="clear-question">{footer.clearConfirm}</p>
+        {/* At the end of the page this comes up under the finger, and an impatient second tap must do no harm. */}
+        <button type="button" className="button button-plain" autoFocus onClick={() => setStep("kept")}>
+          {text.common.cancel}
+        </button>
         <button
           type="button"
-          className="button"
+          className="text-button"
           onClick={() => {
             store.clear();
             setPhoto(undefined);
@@ -39,10 +43,7 @@ function Clear() {
             setStep("cleared");
           }}
         >
-          {footer.clear}
-        </button>
-        <button type="button" className="text-button" autoFocus onClick={() => setStep("kept")}>
-          {text.common.cancel}
+          {footer.clearSure}
         </button>
       </div>
     );

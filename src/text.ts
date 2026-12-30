@@ -153,6 +153,7 @@ export const text = {
       "你選的場次、暱稱和照片都不會上傳。場次和暱稱記在這個瀏覽器裡。字型來自 Google Fonts，由瀏覽器直接向 Google 下載。",
     clear: "全部清除",
     clearConfirm: "要清除這個瀏覽器裡的場次、自己加的場次和暱稱嗎？清除後無法復原。",
+    clearSure: "確定清除",
     cleared: "已清除。",
   },
 };

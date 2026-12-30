@@ -78,7 +78,13 @@ function Search({ query, onSearch }: { query: string; onSearch: (query: string) 
         onKeyDown={leaveOnEnter}
       />
       {(composing ?? query) !== "" && (
-        <button type="button" aria-label={picker.clearSearch} onClick={() => settle("")}>
+        <button
+          type="button"
+          aria-label={picker.clearSearch}
+          // The keyboard stays for the next word. While characters are composed it does not: leaving the field ends that.
+          onMouseDown={(event) => composing === null && event.preventDefault()}
+          onClick={() => settle("")}
+        >
           <Icon name="close" />
         </button>
       )}
