@@ -1916,6 +1916,112 @@ const drums: Motif = {
   ],
 };
 
+const snail: Motif = {
+  ground: F,
+  year: K,
+  shapes: [
+    fill(M, "M-2 66C10 56 26 54 42 60S78 52 104 60V80H-2Z"),
+    fill(D, box(-2, 76, 104, 6)),
+    fill(K, box(-2, 82, 104, 22)),
+    // The danger sign of the roads there, with a plate below that gives the reason; the post is black and white.
+    fill(W, box(25.6, 34, 2.8, 47.4)),
+    fill(K, box(25.6, 73.8, 2.8, 7.6), box(25.6, 58.6, 2.8, 7.6), box(25.6, 43.4, 2.8, 7.6)),
+    fill(D, "M25.2 8.4Q27 5.4 28.8 8.4L42.9 32.8Q44.7 35.9 41.1 35.9H12.9Q9.3 35.9 11.1 32.8Z"),
+    fill(W, poly(27, 11.6, 39.1, 32.6, 14.9, 32.6)),
+    fill(K, "M27 16.2Q29.2 16.2 29 18.9L27.9 25.7Q27 27.4 26.1 25.7L25 18.9Q24.8 16.2 27 16.2Z", disc(27, 29.7, 1.4)),
+    fill(W, box(16.8, 37.4, 20.4, 5.8, 0.6)),
+    fill(K, ...range(4, (i) => box(19.1 + i * 4.4, 39, 2.6, 2.6))),
+    fill(G, "M17.4 82C17.6 78.6 16.4 76.4 14.2 74.6C18 75 20 77 20.8 79.4C21 76 22.4 73.6 25 72.2C24 75.4 24.2 78.6 24.6 82Z", "M27 82C27.4 79.4 28.6 77.6 31 76.6C30.4 78.4 30.4 80.2 30.8 82Z"),
+    // The snail came a long way from the right and has stopped.
+    fill(G, "M36 88.4H98L104 90V93H48Q38 93 36 88.4Z"),
+    line(W, 2.4, "M40 67L36 54.6M44.6 65L44.4 52.4"),
+    line(W, 1.6, "M37 73.4L32.8 75.6"),
+    fill(W, "M37 90Q32.4 90 33.2 85.4C34 80.6 36 77 36 72C36 66.4 39.6 63 44.2 63.6C50 64.4 53 71 57 77H80C87 79.4 91 85 98 87.4Q99.4 90 97 90Z"),
+    fill(M, "M37 90Q34.4 90 33.4 87.4C46 88.4 58 87 66 81.6H84.6C88.6 84 92.4 85.6 98 87.4Q99.4 90 97 90Z"),
+    fill(K, disc(35.6, 53.4, 1.9), disc(44.4, 51.2, 1.9)),
+    fill(D, disc(68, 61, 20.6)),
+    fill(S, "M83.2 47.1A20.6 20.6 0 1 0 52 73.9A26 26 0 0 0 83.2 47.1Z"),
+    line(K, 1.6, "M67 80.6A21.3 21.3 0 0 1 54 61A14.4 14.4 0 0 1 82.8 61A11.8 11.8 0 0 1 59.2 61A9.3 9.3 0 0 1 77.8 61A7 7 0 0 1 63.8 61A4.8 4.8 0 0 1 73.4 61A2.8 2.8 0 0 1 67.8 61"),
+    line(W, 1.9, "M51.4 55.6A17.6 17.6 0 0 1 61.6 44.6"),
+  ],
+};
+
+const doorway: Motif = {
+  ground: K,
+  year: P,
+  shapes: [
+    line(G, 0.5, "M-2 14H64M-2 23H54M-2 32H34M-2 41H34M-2 50H34M-2 59H34M-2 68H34M80 23H102M80 32H102M80 41H102M80 50H102M80 59H102M80 68H102"),
+    line(G, 0.5, ...range(7, (i) => (i % 2 ? `M4 ${14 + i * 9}v9M24 ${14 + i * 9}v9M94 ${14 + i * 9}v9` : `M14 ${14 + i * 9}v9`)), "M34 14V23M54 14V23M4 -2V14M24 -2V14M44 -2V14M64 -2V14"),
+    fill(G, box(-2, 77, 104, 27)),
+    fill(S, poly(35, 77, 61, 77, 84, 104, 12, 104)),
+    // Behind the threshold a low stage, everything is ready.
+    fill(S, box(35, 24, 26, 54)),
+    fill(P, poly(39, 24, 44.6, 24, 55, 66, 35, 66, 35, 40)),
+    fill(K, poly(37.6, 23, 45, 23, 46.4, 29, 39, 30)),
+    line(K, 1, "M58.6 48V65"),
+    fill(D, oval(58.4, 48, 5.4, 1.2, -8)),
+    fill(K, disc(57.4, 58.6, 7)),
+    fill(W, disc(57.4, 58.6, 5.4)),
+    line(K, 1.2, "M43.6 45.4V65M43.6 46L47.4 42.6M39.8 65.2L43.6 62.4L47.4 65.2"),
+    fill(K, oval(48.4, 41.8, 2.5, 1.7, -42)),
+    fill(K, box(35, 65, 26, 6.6)),
+    fill(D, box(35, 71.6, 26, 6)),
+    line(F, 2.4, "M35 78V24H61V78"),
+    // The door stands open towards us, its inner side in the light.
+    fill(D, poly(62, 23, 80, 18.6, 80, 89, 62, 79)),
+    fill(F, poly(80, 18.6, 82.4, 19.2, 82.4, 88.2, 80, 89)),
+    fill(S, poly(66, 30.4, 76, 28.4, 76, 44.4, 66, 44.8)),
+    fill(P, poly(66, 30.4, 71, 29.4, 66, 39)),
+    line(P, 1.4, "M65.4 54.6L77 56"),
+    // A poster, and a bucket for umbrellas.
+    fill(P, box(9, 27, 14, 19)),
+    fill(D, disc(16, 34.6, 4.2)),
+    line(F, 0.8, "M11.8 41.4H20.2M11.8 43.6H17.4"),
+    line(W, 1.7, "M13.6 60L12.6 52Q12 48.6 9.2 49T7 52.2M22.4 62L23.8 55"),
+    fill(S, "M8.4 60.4L11 58.2L13.4 59.2L15.6 57.4L18.4 58.4L18 72H13Z"),
+    line(D, 0.9, "M13.6 60.4L15.4 70"),
+    fill(F, "M18.8 61L21.2 60.6L23 62L26.6 62L22.6 72H18Z"),
+    line(G, 0.9, "M22.4 63.4L20.8 70"),
+    fill(D, poly(10.6, 70, 25, 70, 23.6, 84, 12, 84)),
+    fill(S, poly(10.6, 70, 16, 70, 16.4, 84, 12, 84)),
+  ],
+};
+
+/** A panel of the grille around x: bars along the edges, and a blossom of four petals in the middle. */
+const grille = (x: number): string =>
+  `M${x - 16} 33H${x + 16}M${x - 16} 67H${x + 16}` +
+  [-10, 0, 10].map((dx) => `M${x + dx} 26V33M${x + dx} 67V73`).join("") +
+  `M${x - 16} 50H${x - 11}M${x + 11} 50H${x + 16}M${x} 33V39M${x} 61V67` +
+  `M${x - 5.5} 44.5A5.5 5.5 0 0 1 ${x + 5.5} 44.5A5.5 5.5 0 0 1 ${x + 5.5} 55.5A5.5 5.5 0 0 1 ${x - 5.5} 55.5A5.5 5.5 0 0 1 ${x - 5.5} 44.5Z` +
+  disc(x, 50, 2.6);
+
+const nightWindow: Motif = {
+  ground: D,
+  year: K,
+  shapes: [
+    fill(F, box(12, 20.6, 78, 58)),
+    fill(K, box(18, 26, 66, 47)),
+    fill(P, disc(30, 40, 8.6), disc(47, 37.6, 0.8), disc(59.6, 36.4, 0.8), disc(77, 38.6, 0.7)),
+    fill(G, poly(18, 62, 27, 62, 27, 57, 43, 57, 43, 65, 57, 65, 57, 59.6, 72, 59.6, 72, 64, 84, 64, 84, 73, 18, 73)),
+    fill(S, box(30.4, 60.6, 3, 2.6), box(36.6, 60.6, 3, 2.6), box(60.4, 63, 3, 2.6)),
+    // The iron bars are outside; of the two panes that slide, the left one runs in front.
+    line(F, 1, grille(34), grille(68)),
+    line(M, 2.6, box(51, 25.9, 33.7, 47.4)),
+    line(P, 2.6, box(17.3, 25.9, 34.6, 47.4)),
+    fill(K, box(50.8, 47, 2.2, 6.4, 0.8)),
+    fill(W, box(7, 78, 88, 4.6)),
+    fill(M, box(7, 82.6, 88, 2.2)),
+    // A small lamp is on.
+    fill(S, poly(66, 78, 86, 78, 89, 82.6, 63, 82.6)),
+    line(K, 1.8, "M76 63V77"),
+    fill(K, oval(76, 77.6, 5.6, 1.7)),
+    fill(S, "M65 64.6Q65 52.6 76 52.6T87 64.6Z"),
+    fill(W, "M65 64.6Q65 52.6 76 52.6Q71 56 70.6 64.6Z"),
+    fill(K, box(21, 69.4, 9, 9, 1.2)),
+    line(K, 1.4, "M29.6 71.6H32.2V75.4H29.6"),
+  ],
+};
+
 export const motifs = {
   mic,
   envelope,
@@ -1958,6 +2064,9 @@ export const motifs = {
   guitar,
   keys,
   drums,
+  snail,
+  doorway,
+  "night-window": nightWindow,
 } as const satisfies Record<string, Motif>;
 
 export type MotifId = keyof typeof motifs;
