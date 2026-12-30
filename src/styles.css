@@ -581,7 +581,8 @@ textarea:focus-visible {
     grid-area: 1 / 2 / 3 / 3;
     align-self: end;
     width: min(44vw, calc((var(--height) - clamp(32px, 7svh, 72px)) * var(--ratio)));
-    margin: 0 var(--edge) 0 0;
+    /* The picture is made of whole pixels and can end a little too early. Then no line of paper may show below it. */
+    margin: 0 var(--edge) -1px 0;
   }
 }
 
@@ -1422,8 +1423,10 @@ textarea:focus-visible {
   grid-column: 1 / -1;
 }
 
+/* As high as the letter, even if the settings beside it are higher: places on it are given as shares of its height. */
 .letter-view {
   position: relative;
+  align-self: start;
   justify-self: center;
   width: 100%;
 }
