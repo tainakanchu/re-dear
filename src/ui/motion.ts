@@ -5,8 +5,8 @@
  * can happen at once.
  */
 
-type Time = "press" | "put-on" | "short" | "move" | "page";
-type Ease = "paper" | "leave";
+type Time = "press" | "put-on" | "short" | "move" | "page" | "slide";
+type Ease = "paper" | "leave" | "slide";
 
 const token = (name: string): string => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
 
@@ -144,6 +144,39 @@ export function cascade(elements: Iterable<Element>): void {
 /** Moves the page just as far as it takes to have something clear of all that lies over the list. */
 export function reveal(element: Element): void {
   element.scrollIntoView({ block: "nearest", behavior: milliseconds("short") > 0 ? "smooth" : "auto" });
+}
+
+/** Whoever does one of these wants to go on alone. */
+const grips = ["pointerdown", "touchstart", "wheel", "keydown"] as const;
+
+/**
+ * Slides the page down to an element, a short way in less time than a long one, and tells when it is there. The first
+ * touch ends it wherever it is.
+ */
+export function slideTo(element: Element, arrived: () => void): void {
+  const { duration, ease } = pace("slide", "slide");
+  const from = window.scrollY;
+  const margin = parseFloat(getComputedStyle(element).scrollMarginTop);
+  // Measured on every step: what lies above may still change its height.
+  const way = () => window.scrollY + element.getBoundingClientRect().top - margin - from;
+  const length = duration * Math.min(1, 0.35 + Math.abs(way()) / (3 * window.innerHeight));
+  const begin = now();
+  let request = requestAnimationFrame(function slide() {
+    const share = Math.min(1, (now() - begin) / length);
+    window.scrollTo(0, from + way() * ease(share));
+    if (share < 1) request = requestAnimationFrame(slide);
+    else {
+      end();
+      arrived();
+    }
+  });
+  function end(): void {
+    cancelAnimationFrame(request);
+    setMoving(slideTo, false);
+    for (const grip of grips) window.removeEventListener(grip, end, true);
+  }
+  setMoving(slideTo, true);
+  for (const grip of grips) window.addEventListener(grip, end, { capture: true, passive: true });
 }
 
 /** Ends every movement, so that the page can be scrolled to where something will be. */

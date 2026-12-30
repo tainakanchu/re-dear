@@ -26,11 +26,14 @@
   /* Paper that is put down slows down; what goes away takes less time than what comes. */
   --ease-paper: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-leave: cubic-bezier(0.5, 0, 0.8, 0.4);
+  /* The page itself, which has a long way and nobody to push it. */
+  --ease-slide: cubic-bezier(0.6, 0, 0.15, 1);
   --time-press: 120ms;
   --time-put-on: 200ms;
   --time-short: 260ms;
   --time-move: 420ms;
   --time-page: 600ms;
+  --time-slide: 1200ms;
 
   /* Heights of what stays in view while the list scrolls, and of what the quiet bar covers for a moment. */
   --fields: 54px;
@@ -58,6 +61,7 @@
     --time-short: 0ms;
     --time-move: 0ms;
     --time-page: 0ms;
+    --time-slide: 0ms;
   }
 }
 

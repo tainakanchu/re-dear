@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useLayoutEffect, useMemo, useRef, type CSSProperties, type MouseEvent } from "react";
 import { shows } from "../../shared/data.ts";
 import { imageSize, loadLetterFonts } from "../art/letter.ts";
 import { isInsideApp } from "../share/image.ts";
@@ -7,6 +7,7 @@ import { ByHand } from "./ByHand.tsx";
 import { letterOnPage } from "./letter/letter.ts";
 import { Preview } from "./letter/Preview.tsx";
 import type { Stage } from "./letter/stage.ts";
+import { slideTo, timing } from "./motion.ts";
 import { beginWhen, opening } from "./opening.ts";
 import { listedItem } from "./shows.ts";
 import { useValue } from "./value.ts";
@@ -24,6 +25,16 @@ const sample = ["envelope", "road", "rabbit", "lips", "car", "cloud"]
   )
   .slice(0, 3)
   .sort((a, b) => a.date.localeCompare(b.date));
+
+/** The page slides to the list. Only then does the link what links do: it changes the address and moves the focus. */
+function slideToList(event: MouseEvent<HTMLAnchorElement>): void {
+  const list = document.getElementById("picker");
+  if (!list || event.metaKey || event.ctrlKey || event.shiftKey || timing("slide").duration === 0) return;
+  event.preventDefault();
+  slideTo(list, () => {
+    location.hash = "picker";
+  });
+}
 
 /** The first screen, composed like a record sleeve: a wide frame, few words, one picture. */
 export function Cover() {
@@ -70,7 +81,7 @@ export function Cover() {
             {cover.insideApp} {/ Line\//.test(navigator.userAgent) && <a href="?openExternalBrowser=1">{cover.leaveApp}</a>}
           </p>
         )}
-        <a className="button" href="#picker">
+        <a className="button" href="#picker" onClick={slideToList}>
           {cover.start}
         </a>
       </div>
