@@ -28,12 +28,15 @@ describe("clauses", () => {
 describe("what an evening is", () => {
   it("stands apart from what it is called", () => {
     const apart = (name: string) => occasionApart(name).join("／");
-    expect(["北韻獎草地音樂會", "逢甲新鮮人演唱會", "佰柒聯合畢業歌發表會", "石岡熱氣球嘉年華"].map(apart)).toEqual([
+    for (const name of [
       "北韻獎草地／音樂會",
       "逢甲新鮮人／演唱會",
       "佰柒聯合畢業歌／發表會",
+      "中山女高／春季晚會",
       "石岡熱氣球／嘉年華",
-    ]);
+    ]) {
+      expect(apart(name.replace("／", ""))).toBe(name);
+    }
     // Only at the end, and with a name before it.
     expect(["音樂節", "嘉年華之夜", "梨貓祭", ""].map(apart)).toEqual(["音樂節", "嘉年華之夜", "梨貓祭", ""]);
   });
@@ -74,6 +77,7 @@ describe("two lines", () => {
       "海安街道／美術館開幕",
       "中央熱音社／期末成發",
       "佰柒聯合畢業歌／發表會",
+      "中山女高／春季晚會",
     ]) {
       expect(divided(name.replace("／", ""))).toBe(name);
     }

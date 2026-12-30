@@ -45,7 +45,7 @@ export function pieces(text: string): string[] {
 
 /** What an evening is called, with its occasion. A line likes to begin with such a word and never ends inside it. */
 const GATHERING =
-  /(?:簡單|聖誕|耶誕)?生活節|(?:聖誕|耶誕|跨年)?(?:音樂(?:節|祭|季|會|大賞|晚會|派對)|演唱會|晚會|派對)|慶典(?:嘉年華)?|嘉年華|唱談祭|廟會|發表會|(?:期末)?成發/gu;
+  /(?:簡單|聖誕|耶誕)?生活節|(?:聖誕|耶誕|跨年|[春夏秋冬]季)?(?:音樂(?:節|祭|季|會|大賞|晚會|派對)|演唱會|晚會|派對)|慶典(?:嘉年華)?|嘉年華|唱談祭|廟會|發表會|(?:期末)?成發/gu;
 
 const GATHERING_LAST = new RegExp(`(?:${GATHERING.source})$`, "u");
 
