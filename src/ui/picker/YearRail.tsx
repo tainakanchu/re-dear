@@ -39,8 +39,8 @@ export function YearRail({ years, complete, onJump }: YearRailProps) {
         const first = years.find(({ id }) => inView.has(id));
         if (first) setCurrent(first.id);
       },
-      // Shrinks the window to that line: the year that crosses it is the one being read.
-      { rootMargin: `-${READING_LINE}px 0px ${READING_LINE + 1 - window.innerHeight}px 0px` },
+      // Only what is below that line: the first year in there is the one being read.
+      { rootMargin: `-${READING_LINE}px 0px 0px` },
     );
     for (const section of sections) observer.observe(section);
     return () => observer.disconnect();

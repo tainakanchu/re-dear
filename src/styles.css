@@ -1924,8 +1924,10 @@ textarea:focus-visible {
     --tools: 0px;
   }
 
+  /* It waits right above the window. If it left its place, a phone that is turned would go along to the head of the list:
+     Chrome on Android goes on from what was at the top of the window. */
   .picker:not([data-spanning="true"]) > .tools:not(:focus-within) {
-    position: static;
+    top: -60px;
   }
 
   .bar-letter,

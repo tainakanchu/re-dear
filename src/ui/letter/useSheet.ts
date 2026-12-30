@@ -3,7 +3,11 @@ import { useEffect, useRef, useState } from "react";
 const MARK = "letter";
 
 const isMarked = (): boolean => window.history.state?.[MARK] === true;
-const mark = (): void => window.history.pushState({ [MARK]: true }, "");
+function mark(): void {
+  // On the way back a browser goes to the part of the page that the address names, not to where the page was.
+  window.history.replaceState(window.history.state, "", window.location.href.split("#")[0]);
+  window.history.pushState({ [MARK]: true }, "");
+}
 
 interface SheetControl {
   open: boolean;
