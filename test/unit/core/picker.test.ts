@@ -37,6 +37,13 @@ describe("search", () => {
     expect(ids("TOCONOMA")).toEqual(["2023-02-17-西安"]);
   });
 
+  it("does without the punctuation of a name", () => {
+    const slow = show("2017-05-12", "fest", "台北", { title: "慢。！著，《第二場》" });
+    for (const query of ["慢著", "慢。！著", "慢!著第二場", "慢著、台北"]) {
+      expect(createShowMatcher(query, sources)(slow), query).toBe(true);
+    }
+  });
+
   it("matches the country of a show abroad, whatever people call it", () => {
     for (const query of ["中國", "大陸", "中國大陸", "大陆"]) {
       expect(ids(query), query).toEqual(["2019-01-05-廣州", "2023-02-17-西安"]);

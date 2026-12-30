@@ -25,7 +25,8 @@ const VARIANTS = [
 const FOLD = new Map(VARIANTS.flatMap((group) => [...group].slice(1).map((char) => [char, group[0] ?? char])));
 
 export function normalizeSearch(text: string): string {
-  const plain = text.normalize("NFKC").toLowerCase().replace(/['’]/g, "");
+  // Nobody types the marks in 慢。！著. A full stop, a stroke and a slash stay: dates are written with them.
+  const plain = text.normalize("NFKC").toLowerCase().replace(/['’!?,。、《》「」]/g, "");
   const folded = [...plain].map((char) => FOLD.get(char) ?? char).join("");
   // Schools are listed without it.
   return folded.replace(/(?:國立|私立)(?=.)/g, "");
