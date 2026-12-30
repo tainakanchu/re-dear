@@ -28,7 +28,7 @@ export interface Show {
   /** Chinese name, such as 高雄. */
   city: string;
   region: Region;
-  /** For a campus show the school, by its official name without 國立 or 私立, or the hall if it was held outside. */
+  /** For a campus show the school, by its official name without 國立, 私立 or 臺北市立, or the hall if it was held outside. */
   venue: string;
   category: Category;
   /** Drawing for a show whose tour's motif does not fit, such as a festival. */
