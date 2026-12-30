@@ -26,7 +26,7 @@ describe("text", () => {
   });
 
   it("formats dates", () => {
-    expect(formatDate("2018-03-07")).toBe("2018.3.7");
-    expect(formatDateLong("2018-03-17")).toBe("2018年3月17日（六）");
+    expect(["2018-03-07", "2019-05", "2019"].map(formatDate)).toEqual(["2018.03.07", "2019.05", "2019"]);
+    expect(formatDateLong("2018-03-07")).toBe("2018年3月7日（三）");
   });
 });

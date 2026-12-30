@@ -68,9 +68,9 @@ const slot: PathShape = {
 export const withoutYear = (name: string): string =>
   name.replace(/(?:^|[\s(（]+)20\d\d(?=$|[\s)）])[)）\s]*/gu, " ").trim() || name;
 
-/** What follows the year of a date: 5.4, or 5月 when the visitor only remembers the month, or nothing. */
+/** What follows the year of a date: 05.04, or 05月 when the visitor only remembers the month, or nothing. */
 export function monthDay(date: string): string {
-  const [, month, day] = date.split("-").map(Number);
+  const [, month, day] = date.split("-");
   if (month === undefined) return "";
   return day === undefined ? `${month}月` : `${month}.${day}`;
 }
@@ -83,10 +83,10 @@ const CAPTION = { x: PICTURE.x, w: PICTURE.w, top: PICTURE.y + PICTURE.h, bottom
 
 /**
  * Sizes in pixels of the image: type that is easy to read on a phone, small print, and how small a name may become
- * before it is cut.
+ * before it is cut. On every stamp with a name, a whole date beside a city of two characters is at least small print.
  */
 const READABLE = 26;
-const SMALL_PRINT = 16;
+const SMALL_PRINT = 15.9;
 const SMALLEST = 13.5;
 
 /**

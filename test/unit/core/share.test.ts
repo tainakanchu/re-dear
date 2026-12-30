@@ -15,7 +15,7 @@ describe("caption", () => {
   it("has a thank-you, a line per show and two hashtags", () => {
     const items = [item("2018-03-17"), item("2019-03-02", { city: "", name: "#1 校園場" })];
     expect(buildCaption(items)).toBe(
-      "謝謝甜約翰，陪我們走過最初的十年。\n\n2018.3.17 高雄 In Mind\n2019.3.2 # 1 校園場\n\n#甜約翰 #SweetJohn",
+      "謝謝甜約翰，陪我們走過最初的十年。\n\n2018.03.17 高雄 In Mind\n2019.03.02 # 1 校園場\n\n#甜約翰 #SweetJohn",
     );
   });
 

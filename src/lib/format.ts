@@ -1,8 +1,8 @@
 const WEEKDAYS = ["日", "一", "二", "三", "四", "五", "六"];
 
-/** 2018-03-17 as 2018.3.17. */
+/** 2018-03-17 as 2018.03.17. */
 export function formatDate(date: string): string {
-  return date.split("-").map(Number).join(".");
+  return date.replaceAll("-", ".");
 }
 
 /** 2018-03-17 as 2018年3月17日（六）. */

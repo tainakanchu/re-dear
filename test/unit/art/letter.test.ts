@@ -30,7 +30,7 @@ describe("renderLetter", () => {
     for (const { text } of render(options).written) {
       if (text === letterText.footer.page) continue;
       // Whatever digits remain once the dates are gone would be a count.
-      expect(text.replace(/20\d\d(\.\d{1,2}){1,2}|\d{1,2}\.\d{1,2}|\d{1,2}月|\b20\d\d\b/g, "")).not.toMatch(/\d/);
+      expect(text.replace(/20\d\d(\.\d\d){1,2}|\d\d\.\d\d|\d\d月|\b20\d\d\b/g, "")).not.toMatch(/\d/);
       expect(text).not.toMatch(/[一二兩三四五六七八九十百]+(場|次|座|個城市|年來)/);
     }
   });
@@ -63,8 +63,9 @@ describe("renderLetter", () => {
         const { written, options } = render({ count, size });
         const words = written.map(({ text }) => text);
         const days = options.items.filter(({ date }) => date.length === 10);
-        const dated = days.filter(({ city, date }) =>
-          [formatDate(date), monthDay(date)].some((day) => words.includes(`${city} ${day}`)),
+        const dated = days.filter(
+          ({ city, date }) =>
+            words.includes(`${city} ${formatDate(date)}`) || (city.length > 2 && words.includes(`${city} ${monthDay(date)}`)),
         );
         expect(dated).toHaveLength(count <= 24 ? days.length : 0);
         expect(words.filter((text) => text === "Two-way" || text === "Two-way Street").length > 0).toBe(count <= 24);

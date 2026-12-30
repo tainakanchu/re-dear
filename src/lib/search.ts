@@ -55,8 +55,10 @@ const DATE_FORMS: [RegExp, (keyof DateQuery)[]][] = [
 ];
 
 function parseDate(token: string): DateQuery | null {
+  // On the way to 2019.05 the list goes on showing what it has for 2019.
+  const typed = token.replace(/[./-]0?$/, "");
   for (const [pattern, keys] of DATE_FORMS) {
-    const match = pattern.exec(token);
+    const match = pattern.exec(typed);
     if (!match) continue;
     const query: DateQuery = {};
     keys.forEach((key, i) => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fonts } from "../../../src/art/fonts.ts";
 import { layoutNights } from "../../../src/art/nights.ts";
 import { measure, nights, widthOf } from "./fixtures.ts";
 
@@ -43,7 +44,7 @@ describe("layoutNights", () => {
     const written = layoutNights(items, story, measure).lines.map(({ text }) => text).join(" ");
     const complete = items.filter(({ date }) => date.length === 10);
     expect(complete.length).toBeGreaterThan(40);
-    for (const { date } of complete) expect(written).toContain(date.slice(5).split("-").map(Number).join("."));
+    for (const { date } of complete) expect(written).toContain(date.slice(5).replace("-", "."));
   });
 
   it("writes only as much of a date as the visitor remembers", () => {
@@ -53,8 +54,8 @@ describe("layoutNights", () => {
     const rows = [...new Set(lines.map(({ y }) => y))];
     expect(rows.map((row) => lines.filter(({ y }) => y === row).map(({ text }) => text))).toEqual([
       ["2018", "台北", "学園祭ライブ"],
-      ["2019", "5月", "大阪", "学園祭ライブ"],
-      ["11.4", "学園祭ライブ"],
+      ["2019", "05月", "大阪", "学園祭ライブ"],
+      ["11.04", "学園祭ライブ"],
       ["2022", "学園祭ライブ"],
     ]);
     // The columns stay where they are, with or without a date.
@@ -72,7 +73,27 @@ describe("layoutNights", () => {
       const written = layoutNights(nights(count), feed, measure).lines.map(({ text }) => text);
       for (const text of written) expect(text).toBe(text.trim());
     }
-    expect(layoutNights(nights(90), story, measure).lines.map(({ text }) => text).join("|")).toMatch(/\d月/);
+    expect(layoutNights(nights(60), story, measure).lines.map(({ text }) => text).join("|")).toMatch(/\d月/);
+  });
+
+  it("sets a crowded list in columns, and gives a long entry the room of several", () => {
+    const own = (date: string, city: string) => ({ id: date, date, city, name: "一二三四五六七八九十" });
+    const items = [...nights(56), own("2018", "台北"), own("2019-05-04", ""), own("2021-08-06", "胡志明市")];
+    const { lines } = layoutNights(items.sort((a, b) => a.date.localeCompare(b.date)), story, measure);
+    const entries = lines
+      .filter(({ font }) => font === fonts.hand)
+      .map(({ text, size, x, y }) => ({ text, size, x, y, end: x + widthOf(text, size) }));
+    expect(entries.map(({ text }) => text)).toEqual(expect.arrayContaining(["台北", "05.04 一二三四五六七八九十", "08.06 胡志明市"]));
+    const columns = [...new Set(entries.map(({ x }) => Math.round(x)))].sort((a, b) => a - b);
+    const steps = columns.slice(1).map((x, i) => x - columns[i]!);
+    expect(steps.length).toBeGreaterThan(1);
+    expect(Math.max(...steps) - Math.min(...steps)).toBeLessThanOrEqual(1);
+    // The last column ends where the paper does, and no entry runs into the next one.
+    expect(Math.max(...entries.map(({ end }) => end))).toBeCloseTo(story.x + story.w);
+    entries.slice(1).forEach(({ x, y, size }, i) => {
+      const before = entries[i]!;
+      if (before.y === y) expect(x - before.end, before.text).toBeGreaterThan(size * 0.7);
+    });
   });
 
   it("calls a tour by its full name, or by its short one where two columns leave less room", () => {

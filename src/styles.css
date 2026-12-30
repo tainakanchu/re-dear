@@ -924,9 +924,17 @@ textarea:focus-visible {
 
 .note-date {
   flex: none;
-  width: 76px;
   font-family: var(--serif);
   font-weight: 500;
+}
+
+/* Dates that stand below one another: in a column that grows with the text, as ch does, and in figures of equal width,
+   which the serif does not use for Chinese. */
+.note-date,
+.row-date {
+  width: 8.9ch;
+  letter-spacing: -0.02em;
+  -webkit-locale: "en";
 }
 
 .sheet-venues {
@@ -941,11 +949,13 @@ textarea:focus-visible {
 }
 
 .stamps,
-.single {
+.single,
+.cover-stamps > div {
   display: grid;
-  /* However large the text, a date has room: ch grows with it. */
-  grid-template-columns: repeat(auto-fill, minmax(max(72px, 7ch), 1fr));
+  /* However large the text, a date has room: ch, the width of a figure in this font, grows with it. */
+  grid-template-columns: repeat(auto-fill, minmax(max(72px, 8ch), 1fr));
   gap: 10px 6px;
+  font-family: var(--serif);
 }
 
 /* A show that stands by itself: its stamp in the first column of the grid above, words in the others. */
@@ -960,8 +970,7 @@ textarea:focus-visible {
   gap: 3px;
   align-content: start;
   padding: 4px 0 0 8px;
-  font-size: 14px;
-  line-height: 1.45;
+  font: 14px/1.45 var(--sans);
 }
 
 .stamp {
@@ -1016,8 +1025,8 @@ textarea:focus-visible {
 }
 
 .stamp-date {
-  font: 500 max(13px, 14.6cqi) / 1 var(--serif);
-  letter-spacing: -0.02em;
+  font: 500 13px/1 var(--serif);
+  letter-spacing: -0.04em;
   white-space: nowrap;
 }
 
@@ -1081,12 +1090,12 @@ textarea:focus-visible {
   }
 
   .stamps {
-    grid-template-columns: repeat(auto-fill, 84px);
+    grid-template-columns: repeat(auto-fill, max(84px, 8ch));
     gap: 14px 10px;
   }
 
   .single {
-    grid-template-columns: 84px minmax(0, 1fr);
+    grid-template-columns: max(84px, 8ch) minmax(0, 1fr);
   }
 }
 
@@ -1167,7 +1176,7 @@ textarea:focus-visible {
 
 .row {
   display: grid;
-  grid-template-columns: 22px 76px minmax(0, 1fr) auto;
+  grid-template-columns: 22px auto minmax(0, 1fr) auto;
   gap: 10px;
   align-items: center;
   width: 100%;
@@ -1268,6 +1277,9 @@ textarea:focus-visible {
   display: block;
   color: var(--grey);
   font: 500 15px/1.4 var(--serif);
+  /* A city that does not fit beside the date goes below it in one piece. */
+  overflow-wrap: anywhere;
+  word-break: keep-all;
 }
 
 .own-prompt {
@@ -1505,8 +1517,6 @@ textarea:focus-visible {
 
 /* As many rows as it takes for all that are on the cover, and the beginning of the next one. */
 .cover-stamps > div {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
   gap: 8px;
   max-height: 250px;
   margin: 0 -8px;
@@ -2096,10 +2106,6 @@ textarea:focus-visible {
 
   .stamp-title {
     font: 700 14px/1.1 var(--serif);
-  }
-
-  .stamp-date {
-    font: 500 13px/1 var(--serif);
   }
 
   .cover,

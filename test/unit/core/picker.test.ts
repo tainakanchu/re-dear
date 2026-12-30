@@ -27,11 +27,18 @@ describe("search", () => {
   });
 
   it("matches date fragments", () => {
-    for (const query of ["2023", "2023/2", "2023.02.17", "2023-02", "0217", "2/17", "2月17日", "20230217", "2023年2月"]) {
-      expect(ids(query), query).toEqual(["2023-02-17-西安"]);
-    }
+    const months = ["2023", "2023.02", "2023.2", "2023/2", "2023-02", "2023年2月", "02月", "2月"];
+    const days = ["2023.02.17", "2023.2.17", "2023/2/17", "20230217", "02.17", "2.17", "02/17", "2/17", "0217", "2月17日"];
+    for (const query of [...months, ...days]) expect(ids(query), query).toEqual(["2023-02-17-西安"]);
     expect(ids("2023/3")).toEqual([]);
     expect(ids("廣州 2018")).toEqual([]);
+  });
+
+  it("goes on finding a date while it is typed", () => {
+    for (let end = 4; end <= 10; end++) {
+      const typed = "2019.03.02".slice(0, end);
+      expect(ids(typed), typed).toContain("fest-2019");
+    }
   });
 });
 

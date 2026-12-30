@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cssFont, fonts, serifWidth } from "../../../src/art/fonts.ts";
 import { motifs } from "../../../src/art/motifs.ts";
 import { showById, tourById } from "../../../shared/data.ts";
-import { monthDay, stampName, stampScene, stampTilt, STAMP, type StampItem } from "../../../src/art/stamp.ts";
+import { monthDay, NAMED, stampName, stampScene, stampTilt, STAMP, type StampItem } from "../../../src/art/stamp.ts";
 import type { TextShape } from "../../../src/art/scene.ts";
 import { OWN_MOTIFS } from "../../../shared/types.ts";
 import { selectionItems, type SelectionItem } from "../../../src/lib/picker.ts";
@@ -25,8 +25,6 @@ const own: StampItem = { id: "own-1", date: "2023-11-25", city: "", name: "國�
 
 /** Widths on the image of a single stamp, of nine, of thirty and of a hundred. */
 const [LARGE, NINE, THIRTY, HUNDRED] = [660, 238, 159, 101];
-/** The narrowest stamp that carries a name. */
-const NARROW = 149;
 
 const texts = (item: StampItem, width?: number): TextShape[] =>
   stampScene(item, "on", width).shapes.filter((shape) => shape.kind === "text");
@@ -41,9 +39,9 @@ const drawing = (item: StampItem) => {
 
 describe("stamp", () => {
   it("says what, where and when, whatever kind of show it is", () => {
-    expect(texts(show).map(({ text }) => text)).toEqual(["2018", "Nice to Meet", "You Again", "高雄 2018.3.17"]);
-    expect(words({ ...show, name: "In Mind" })).toEqual(["In Mind", "高雄 2018.3.17"]);
-    expect(words(festival)).toEqual(["貢寮國際海洋", "音樂祭", "高雄 2018.3.17"]);
+    expect(texts(show).map(({ text }) => text)).toEqual(["2018", "Nice to Meet", "You Again", "高雄 2018.03.17"]);
+    expect(words({ ...show, name: "In Mind" })).toEqual(["In Mind", "高雄 2018.03.17"]);
+    expect(words(festival)).toEqual(["貢寮國際海洋", "音樂祭", "高雄 2018.03.17"]);
     expect(words({ ...own, name: "尾牙", city: "台中" })).toEqual(["尾牙", "台中 2023.11.25"]);
   });
 
@@ -61,20 +59,20 @@ describe("stamp", () => {
 
   it("gives a date no more precision than the visitor remembers", () => {
     const short = { ...own, name: "学園祭ライブ" };
-    expect(words({ ...short, city: "大阪", date: "2019-05-04" }).at(-1)).toBe("大阪 2019.5.4");
-    expect(words({ ...short, city: "大阪", date: "2019-05" }).at(-1)).toBe("大阪 2019.5");
+    expect(words({ ...short, city: "大阪", date: "2019-05-04" }).at(-1)).toBe("大阪 2019.05.04");
+    expect(words({ ...short, city: "大阪", date: "2019-05" }).at(-1)).toBe("大阪 2019.05");
     expect(words({ ...short, city: "大阪", date: "2019" }).at(-1)).toBe("大阪 2019");
-    expect(words({ ...short, date: "2019-05" }).at(-1)).toBe("2019.5");
+    expect(words({ ...short, date: "2019-05" }).at(-1)).toBe("2019.05");
     expect(words({ ...short, date: "2019" }).at(-1)).toBe("2019");
-    expect(["2019-12-04", "2019-12", "2019", ""].map(monthDay)).toEqual(["12.4", "12月", "", ""]);
+    expect(["2019-05-04", "2019-05", "2019", ""].map(monthDay)).toEqual(["05.04", "05月", "", ""]);
     // Beside a long city the year has to do with the corner of the picture.
-    expect([NINE, NARROW].map((width) => words({ ...show, city: "烏魯木齊" }, width).at(-1))).toEqual(["烏魯木齊 2018.3.17", "烏魯木齊 3.17"]);
+    expect([NINE, NAMED].map((width) => words({ ...show, city: "烏魯木齊" }, width).at(-1))).toEqual(["烏魯木齊 2018.03.17", "烏魯木齊 03.17"]);
   });
 
   it("decides by its width what it says, not by its name", () => {
     for (const item of [show, festival, { ...own, city: "台中" }, { ...show, name: "祭" }]) {
-      for (const width of [LARGE, NINE, THIRTY]) {
-        expect(words(item, width).at(-1), item.name).toMatch(/^.. \d{4}\.\d+\.\d+$/);
+      for (const width of [LARGE, NINE, THIRTY, NAMED]) {
+        expect(words(item, width).at(-1), item.name).toMatch(/^.. \d{4}\.\d\d\.\d\d$/);
         expect(words(item, width).length, item.name).toBeGreaterThan(1);
       }
       expect(words(item, HUNDRED)).toEqual([item.city]);
@@ -85,7 +83,7 @@ describe("stamp", () => {
   it("has room for the name of every show in the list, in two lines at most", () => {
     const items = selectionItems({ shows: [...showById.keys()], own: [] }, { showById, tourById });
     for (const item of items) {
-      const lines = words(item, NARROW);
+      const lines = words(item, NAMED);
       // A name that is cut here needs a `short` one in tours.json.
       expect(lines.join(""), item.name).not.toContain("…");
       expect(lines.length, item.name).toBeLessThanOrEqual(3);
