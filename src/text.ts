@@ -44,6 +44,7 @@ export const text = {
     selectAll: "全選",
     unselectAll: "全部取消",
     festivals: "音樂祭與活動",
+    campus: "校園場",
     sharedBill: (acts: string) => `同台：${acts}`,
     guests: (acts: string) => `嘉賓：${acts}`,
     noResults: "沒有符合的場次。",
@@ -61,7 +62,7 @@ export const text = {
     month: "月",
     day: "日",
     titleLabel: "名稱",
-    titlePlaceholder: "例如校園演唱會",
+    titlePlaceholder: "例如演唱會嘉賓",
     cityLabel: "城市（可不填）",
     cityPlaceholder: "例如台中",
     motifLabel: "選一款圖案",
@@ -149,7 +150,7 @@ export const text = {
   footer: {
     unofficial: "這一頁是歌迷的創作，不是官方內容，和甜約翰、經紀公司都沒有關係。沒有使用官方的照片、標誌或歌詞。",
     officialSite: "甜約翰官方網站",
-    howMade: "收錄 2016 年到 2026 年 12 月 24 日的場次，整理自公開來源，2026 年 12 月查核。可能還有遺漏，校園場沒有收錄。",
+    howMade: "收錄 2016 年到 2026 年 12 月 24 日的場次，整理自公開來源，2026 年 12 月查核。可能還有遺漏，尤其是校園場。",
     privacyHeading: "隱私",
     privacy:
       "你選的場次、暱稱和照片都不會上傳。場次和暱稱只記在這個瀏覽器裡，換了瀏覽器就看不到。用 iPhone 的話，超過七天沒打開這一頁，紀錄可能會自動清掉，做好的圖記得存下來。字型來自 Google Fonts，由瀏覽器直接向 Google 下載。",

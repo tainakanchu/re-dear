@@ -1,4 +1,5 @@
-import { showById, tourById } from "../../shared/data.ts";
+import { schools, showById, tourById } from "../../shared/data.ts";
+import type { Show } from "../../shared/types.ts";
 import { withoutYear, type StampItem } from "../art/stamp.ts";
 import { formatDate } from "../lib/format.ts";
 import { selectionItems, type SelectionItem } from "../lib/picker.ts";
@@ -20,7 +21,11 @@ export function listedItem(id: string): SelectionItem {
 
 /** What a show goes by in a message: a stop of a tour or a series by its city, everything else by its name. */
 export const showName = ({ name, city, tour }: StampItem): string =>
-  tour && tour.kind !== "festival" && tour.kind !== "milestone" ? city : withoutYear(name);
+  tour?.kind === "oneman" || tour?.kind === "coheadline" ? city : withoutYear(name);
+
+/** What people call the school of a campus show. One that was held in a hall outside has none. */
+export const schoolOf = ({ category, venue }: Show): string | undefined =>
+  category === "campus" ? schools.get(venue) : undefined;
 
 export function takeOff(item: StampItem): void {
   const undo = store.remove(item.id);

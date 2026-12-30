@@ -13,7 +13,9 @@ export interface State {
   name: string;
   /** Album id whose era the picker starts from; null means from the beginning. */
   era: string | null;
+  /** The years whose festivals are unfolded, and those whose campus shows are. */
   openFestivals: readonly number[];
+  openCampus: readonly number[];
   design: ImageDesign;
   size: ImageSize;
   /** Not remembered between visits. */
@@ -39,7 +41,8 @@ export interface Store {
   clear(): void;
   setName(name: string): void;
   setEra(era: string | null): void;
-  toggleFestivalYear(year: number): void;
+  /** Unfolds the festivals or the campus shows of a year, or folds them away. */
+  toggleYear(open: "openFestivals" | "openCampus", year: number): void;
   setDesign(design: ImageDesign): void;
   setSize(size: ImageSize): void;
   /** Changing the door also clears the area. */
@@ -69,6 +72,7 @@ const savedSchema = z.object({
   name: z.catch(z.string(), ""),
   era: z.catch(z.nullable(z.string()), null),
   openFestivals: z.catch(z.array(z.int()), []),
+  openCampus: z.catch(z.array(z.int()), []),
   design: z.catch(z.enum(["stamps", "letter", "cover"]), "stamps"),
   size: z.catch(z.enum(["story", "feed"]), "story"),
 });
@@ -107,6 +111,7 @@ export function createStore({ storage, isShow }: StoreOptions): Store {
       name: truncate(saved?.name ?? "", LIMITS.name),
       era: saved?.era ?? null,
       openFestivals: saved?.openFestivals ?? [],
+      openCampus: saved?.openCampus ?? [],
       design: saved?.design ?? "stamps",
       size: saved?.size ?? "story",
       filters,
@@ -120,9 +125,9 @@ export function createStore({ storage, isShow }: StoreOptions): Store {
 
   function update(patch: Partial<State>): void {
     const next = { ...state, ...patch };
-    const { own, name, era, openFestivals, design, size } = next;
+    const { own, name, era, openFestivals, openCampus, design, size } = next;
     const shows = [...next.shows, ...unknown];
-    writeJson(storage, STORAGE_KEY, { v: 1, shows, own, name, era, openFestivals, design, size });
+    writeJson(storage, STORAGE_KEY, { v: 1, shows, own, name, era, openFestivals, openCampus, design, size });
     emit(next);
   }
 
@@ -181,6 +186,7 @@ export function createStore({ storage, isShow }: StoreOptions): Store {
         name: "",
         era: null,
         openFestivals: [],
+        openCampus: [],
         design: "stamps",
         size: "story",
         filters: NO_FILTERS,
@@ -189,9 +195,9 @@ export function createStore({ storage, isShow }: StoreOptions): Store {
     // Not cut here: symbols still being composed count for more than the characters they become.
     setName: (name) => update({ name }),
     setEra: (era) => update({ era }),
-    toggleFestivalYear(year) {
-      const open = state.openFestivals;
-      update({ openFestivals: open.includes(year) ? open.filter((other) => other !== year) : [...open, year] });
+    toggleYear(open, year) {
+      const years = state[open].includes(year) ? state[open].filter((other) => other !== year) : [...state[open], year];
+      update(open === "openCampus" ? { openCampus: years } : { openFestivals: years });
     },
     setDesign: (design) => update({ design }),
     setSize: (size) => update({ size }),

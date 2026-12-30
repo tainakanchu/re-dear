@@ -1,13 +1,14 @@
 /** The hand-edited lists, checked once on load. */
 import * as z from "zod/mini";
 import albumsJson from "../data/albums.json";
+import schoolsJson from "../data/schools.json";
 import showsJson from "../data/shows.json";
 import toursJson from "../data/tours.json";
 import type { Album, Show, Tour } from "./types.ts";
 
 const word = z.string().check(z.trim(), z.minLength(1));
 const day = z.iso.date();
-const category = z.enum(["oneman", "coheadline", "milestone", "festival"]);
+const category = z.enum(["oneman", "coheadline", "milestone", "festival", "campus"]);
 
 const showSchema: z.ZodMiniType<Show> = z.strictObject({
   id: word,
@@ -44,3 +45,6 @@ export const albums: readonly Album[] = z.array(albumSchema).parse(albumsJson);
 export const showById: ReadonlyMap<string, Show> = new Map(shows.map((show) => [show.id, show]));
 export const tourById: ReadonlyMap<string, Tour> = new Map(tours.map((tour) => [tour.id, tour]));
 export const albumById: ReadonlyMap<string, Album> = new Map(albums.map((album) => [album.id, album]));
+
+/** What people call a school, by its official name. */
+export const schools: ReadonlyMap<string, string> = new Map(Object.entries(z.record(word, word).parse(schoolsJson)));

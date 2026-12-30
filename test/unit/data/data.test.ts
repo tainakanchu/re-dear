@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { albumById, albums, shows, tourById, tours } from "../../../shared/data.ts";
+import { albumById, albums, schools, shows, tourById, tours } from "../../../shared/data.ts";
 import { OWN_DATES } from "../../../src/lib/own.ts";
 import published from "./published.json";
 
@@ -38,10 +38,19 @@ describe("data files", () => {
     expect(shows.filter((show) => !/^\p{Script=Han}+$/u.test(show.city)).map((show) => show.id)).toEqual([]);
   });
 
-  it("agrees on what is a festival", () => {
-    const mismatched = shows.filter(
-      (show) => (show.category === "festival") !== (tourById.get(show.tour)?.kind === "festival"),
-    );
+  it.each(["festival", "campus"])("agrees on what is a %s show, which has a name of its own", (kind) => {
+    const mismatched = shows.filter((show) => (show.category === kind) !== (tourById.get(show.tour)?.kind === kind));
     expect(mismatched.map((show) => show.id)).toEqual([]);
+    expect(shows.filter((show) => show.category === kind && !show.title).map((show) => show.id)).toEqual([]);
+  });
+
+  it("knows what people call every school where a campus show was", () => {
+    /** Outside, for an evening of one or several schools. */
+    const halls = ["角落文創展演空間", "Legacy Taipei"];
+    const unknown = shows.filter(
+      ({ category, venue }) => category === "campus" && !schools.has(venue) && !halls.includes(venue),
+    );
+    expect(unknown.map(({ id, venue }) => `${id} ${venue}`)).toEqual([]);
+    expect([...schools.keys()].filter((name) => /^[國私]立/.test(name))).toEqual([]);
   });
 });

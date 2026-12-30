@@ -15,8 +15,9 @@ export function unfold(room: HTMLElement, open: boolean, seen: number): Unfoldin
   const edge = room.firstElementChild;
   const inside = edge?.firstElementChild;
   if (!(edge instanceof HTMLElement) || !inside) return null;
-  const { top, left, right } = room.getBoundingClientRect();
+  const { left, right } = room.getBoundingClientRect();
   const { height } = edge.getBoundingClientRect();
+  const top = topOf(room);
   // Nobody sees what moves beyond the end of the window.
   const end = Math.min(height, Math.max(0, window.innerHeight - top));
   const [from, to] = [Math.min(seen, end), open ? end : 0];
@@ -31,12 +32,16 @@ export function unfold(room: HTMLElement, open: boolean, seen: number): Unfoldin
   const lower = move(edge, from - height, to - height);
   const movements = [lower, move(inside, height - from, height - to)];
   const place = open ? -height : 0;
+  const carried = shiftOf(room);
   for (const element of following(room)) {
     const box = element.getBoundingClientRect();
-    if (box.left >= right || box.right <= left || box.top + place >= window.innerHeight) continue;
-    // Another fold may be moving it as well.
-    const composite = element.getAnimations().length > 0 ? "add" : "replace";
-    movements.push(move(element, place + from, place + to, composite));
+    // Another fold may be moving it as well. If that one only moves the room, because this was out of sight, it catches up.
+    const along = element.getAnimations().length > 0;
+    const start = place + from + (along ? 0 : carried - shiftOf(element));
+    const goal = place + to;
+    const highest = topOf(element) + Math.min(start, goal);
+    if (box.left >= right || box.right <= left || highest >= window.innerHeight) continue;
+    movements.push(move(element, start, goal, along ? "add" : "replace"));
   }
 
   // Safari before version 16 only knows the first one.
@@ -56,6 +61,18 @@ export function unfold(room: HTMLElement, open: boolean, seen: number): Unfoldin
     stop,
   };
 }
+
+/** How far below its place something is by now, because a fold above it is still on its way, in px. */
+function shiftOf(element: Element): number {
+  let shift = 0;
+  for (let at: Element | null = element; at; at = at.parentElement) {
+    shift += new DOMMatrixReadOnly(getComputedStyle(at).transform).m42;
+  }
+  return shift;
+}
+
+/** The upper edge of something, now or when it has come to its place, whichever is higher. */
+const topOf = (element: Element): number => element.getBoundingClientRect().top - Math.max(0, shiftOf(element));
 
 /** What comes after an element in the flow of the page. */
 function* following(element: Element): Generator<Element> {

@@ -1,16 +1,15 @@
 import { memo } from "react";
 import type { YearGroup } from "../../lib/picker.ts";
-import { Festivals } from "./Festivals.tsx";
+import { Rows } from "./Rows.tsx";
 import { Sheet } from "./Sheet.tsx";
 import { Single } from "./Single.tsx";
 
 interface YearProps {
   id: string;
   group: YearGroup;
-  spanning: boolean;
 }
 
-export const Year = memo(function Year({ id, group, spanning }: YearProps) {
+export const Year = memo(function Year({ id, group }: YearProps) {
   return (
     <section className="year" id={id}>
       <h3 id={`${id}-heading`} tabIndex={-1}>
@@ -25,14 +24,9 @@ export const Year = memo(function Year({ id, group, spanning }: YearProps) {
           <Sheet key={sheet.key} sheet={sheet} />
         );
       })}
-      {group.festivals.length > 0 && (
-        // Folded lines alone would look as if there was nothing to pick in this year.
-        <Festivals
-          year={group.year}
-          festivals={group.festivals}
-          alwaysOpen={spanning || group.tours.length === 0}
-        />
-      )}
+      {group.rows.map((rows) => (
+        <Rows key={rows.category} year={group.year} group={rows} />
+      ))}
     </section>
   );
 });

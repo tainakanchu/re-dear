@@ -25,14 +25,16 @@ const VARIANTS = [
   "發发", "豐丰", "鰲鳌", "復复", "興兴", "業业", "藝艺", "術术", "熱热", "夢梦", "戀恋", "愛爱", "遠远",
   "語语", "話话", "題题", "臨临", "報报", "書书", "麥麦", "翹翘", "獨独", "滿满", "間间", "廠厂", "後后",
   "澀涩", "濱滨", "鐵铁", "驛驿", "氣气", "澤泽", "櫻樱", "貓猫", "橋桥", "搖摇", "滾滚", "莊庄",
-  "圓圆", "體体", "島岛", "劇剧", "倉仓", "舊旧", "廳厅", "樓楼", "匯汇", "達达", "瑪玛",
+  "圓圆", "體体", "島岛", "劇剧", "倉仓", "舊旧", "廳厅", "樓楼", "匯汇", "達达", "瑪玛", "學学", "輔辅",
 ];
 
 const FOLD = new Map(VARIANTS.flatMap((group) => [...group].slice(1).map((char) => [char, group[0] ?? char])));
 
 export function normalizeSearch(text: string): string {
   const plain = text.normalize("NFKC").toLowerCase().replace(/['’]/g, "");
-  return [...plain].map((char) => FOLD.get(char) ?? char).join("");
+  const folded = [...plain].map((char) => FOLD.get(char) ?? char).join("");
+  // Schools are listed without it.
+  return folded.replace(/(?:國立|私立)(?=.)/g, "");
 }
 
 interface DateQuery {
@@ -80,6 +82,8 @@ function dateMatches(query: DateQuery, date: string): boolean {
 
 export interface SearchSources {
   tourById: ReadonlyMap<string, Tour>;
+  /** What people call a school, by its official name. */
+  schools: ReadonlyMap<string, string>;
 }
 
 /** Numbers and Latin words are not cut apart: 2031 is not 20 and 31. */
@@ -106,9 +110,16 @@ function fitsInPieces(word: string, fits: (piece: string) => boolean): boolean {
 /**
  * Every space-separated word of the query has to match, either as text or as a date.
  * The fields are only asked for when there is something to match.
+ * `names` are not cut apart: 臺灣大學 is not something with 臺灣 at some 大學.
  */
-function createMatcher(query: string): (date: string, fields: () => (string | undefined)[]) => boolean {
-  const words = normalizeSearch(query).split(/\s+/).filter(Boolean);
+function createMatcher(
+  query: string,
+  names: readonly string[] = [],
+): (date: string, fields: () => (string | undefined)[]) => boolean {
+  const words = names
+    .reduce((rest, name) => rest.replaceAll(name, ` ${name} `), normalizeSearch(query))
+    .split(/\s+/)
+    .filter(Boolean);
   if (words.length === 0) return () => true;
 
   return (showDate, fields) => {
@@ -119,12 +130,12 @@ function createMatcher(query: string): (date: string, fields: () => (string | un
       const date = parseDate(piece);
       return haystack.includes(piece) || (date !== null && dateMatches(date, showDate));
     };
-    return words.every((word) => fits(word) || fitsInPieces(word, fits));
+    return words.every((word) => fits(word) || (!names.includes(word) && fitsInPieces(word, fits)));
   };
 }
 
 export function createShowMatcher(query: string, sources: SearchSources): (show: Show) => boolean {
-  const matches = createMatcher(query);
+  const matches = createMatcher(query, [...sources.schools.keys()].map(normalizeSearch));
   return (show) =>
     matches(show.date, () => {
       const tour = sources.tourById.get(show.tour);
@@ -132,7 +143,10 @@ export function createShowMatcher(query: string, sources: SearchSources): (show:
         show.city,
         show.region === "TW" ? undefined : ABROAD_AREAS[show.region],
         show.venue,
+        sources.schools.get(show.venue),
         show.title,
+        // Held outside, it has the school only in its name.
+        ...[...sources.schools].filter(([, spoken]) => show.title?.startsWith(spoken)).map(([school]) => school),
         tour?.title,
         tour?.subtitle,
         ...(show.with ?? []),

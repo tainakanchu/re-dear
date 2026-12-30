@@ -13,7 +13,7 @@ export function useStay(wanted: boolean, element: RefObject<Element | null>): St
   const [here, setHere] = useState(wanted);
   const [fresh, setFresh] = useState(!wanted);
   if (wanted && !here) setHere(true);
-  if (!wanted && !fresh) setFresh(true);
+  if (!here && !fresh) setFresh(true);
 
   useLayoutEffect(() => {
     if (wanted || !here) return;

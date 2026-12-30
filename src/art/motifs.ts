@@ -805,19 +805,26 @@ const royalPalm = (x: number, y: number, h: number, shaft: Tone = G): Shape[] =>
   ];
 };
 
-/** People from behind, cut off by the lower edge: x y is the middle of the head, `h` its height. */
-const onlooker = (x: number, y: number, h: number, hair: "short" | "long" | "bun" | "bob" = "short"): string => {
+type Hair = "short" | "long" | "bun" | "bob";
+
+/** A head from behind: x y is its middle, `h` its height. */
+const head = (x: number, y: number, h: number, hair: Hair = "short"): string => {
   const at = (dx: number, dy: number) => `${n(x + dx * h)} ${n(y + dy * h)}`;
-  const shoulders =
-    `M${at(-1.12, 4)}L${at(-1.1, 1.5)}Q${at(-1.06, 1)} ${at(-0.7, 0.9)}L${at(-0.19, 0.7)}V${n(y)}H${n(x + 0.19 * h)}V${n(y + 0.7 * h)}` +
-    `L${at(0.7, 0.9)}Q${at(1.06, 1)} ${at(1.1, 1.5)}L${at(1.12, 4)}Z`;
   const locks = { short: 0, bun: 0, bob: 0.62, long: 1.12 }[hair];
   return (
-    shoulders +
     oval(x, y, 0.42 * h, 0.5 * h) +
     (locks ? `M${at(-0.46, -0.05)}Q${at(-0.48, -0.56)} ${at(0, -0.56)}Q${at(0.48, -0.56)} ${at(0.46, -0.05)}L${at(0.5, locks - 0.12)}Q${at(0, locks + 0.12)} ${at(-0.5, locks - 0.12)}Z` : "") +
     (hair === "bun" ? disc(x, y - 0.62 * h, 0.22 * h) : "")
   );
+};
+
+/** People from behind, cut off by the lower edge: x y is the middle of the head, `h` its height. */
+const onlooker = (x: number, y: number, h: number, hair?: Hair): string => {
+  const at = (dx: number, dy: number) => `${n(x + dx * h)} ${n(y + dy * h)}`;
+  const shoulders =
+    `M${at(-1.12, 4)}L${at(-1.1, 1.5)}Q${at(-1.06, 1)} ${at(-0.7, 0.9)}L${at(-0.19, 0.7)}V${n(y)}H${n(x + 0.19 * h)}V${n(y + 0.7 * h)}` +
+    `L${at(0.7, 0.9)}Q${at(1.06, 1)} ${at(1.1, 1.5)}L${at(1.12, 4)}Z`;
+  return shoulders + head(x, y, h, hair);
 };
 
 /** The raised arm of an onlooker with a phone, whose screen we see; to the right, or with -1 to the left. */
@@ -1235,7 +1242,8 @@ const cyclist = (x: number, y: number): Shape[] => [
   line(K, 0.5, `M${n(x + 6.6)} ${y - 11}H${x + 11}`),
 ];
 
-const campus: Motif = {
+/** The palms of National Taiwan University, with its old library at the far end. */
+const campusAvenue: Motif = {
   ground: S,
   year: K,
   shapes: [
@@ -1262,6 +1270,138 @@ const campus: Motif = {
     ...royalPalm(91.4, 88, 60),
     ...royalPalm(10.6, 91.4, 76),
     ...cyclist(66, 94.4),
+  ],
+};
+
+/** Somebody who sits on the grass, seen from behind: x y is the ground below them, `h` how high they sit. */
+const sitter = (x: number, y: number, h: number, shirt: Tone, shade: Tone, trousers: Tone, hair?: Hair): Shape[] => {
+  const at = (dx: number, up: number) => `${n(x + dx * h)} ${n(y - up * h)}`;
+  return [
+    line(trousers, 0.17 * h, `M${at(-0.42, 0.14)}L${at(-0.14, 0.07)}H${n(x + 0.14 * h)}L${at(0.42, 0.14)}`),
+    line(shirt, 0.12 * h, `M${at(-0.21, 0.55)}L${at(-0.3, 0.3)}`),
+    line(shade, 0.12 * h, `M${at(0.21, 0.55)}L${at(0.3, 0.3)}`),
+    fill(shirt, `M${at(-0.06, 0.69)}Q${at(-0.27, 0.66)} ${at(-0.28, 0.5)}L${at(-0.23, 0.03)}Q${at(0, -0.04)} ${at(0.23, 0.03)}L${at(0.28, 0.5)}Q${at(0.27, 0.66)} ${at(0.06, 0.69)}Z`),
+    fill(shade, `M${at(0.06, 0.69)}Q${at(0.27, 0.66)} ${at(0.28, 0.5)}L${at(0.23, 0.03)}Q${at(0.16, 0)} ${at(0.08, 0)}Q${at(0.2, 0.36)} ${at(0.06, 0.69)}Z`),
+    fill(S, box(x - 0.055 * h, y - 0.76 * h, 0.11 * h, 0.1 * h)),
+    fill(K, head(x, y - 0.85 * h, 0.3 * h, hair)),
+  ];
+};
+
+const campus: Motif = {
+  ground: G,
+  year: P,
+  shapes: [
+    fill(P, disc(5, 10, 0.7), disc(36.6, 12.4, 0.8), disc(47, 7.6, 0.6), disc(58.4, 15, 0.7)),
+    // Classrooms on open corridors, some with their lights still on, and the stairs with the clock.
+    fill(D, box(-2, 25, 104, 40)),
+    fill(K, ...range(3, (i) => box(-2, 28.4 + i * 11.4, 104, 6.6))),
+    fill(P, ...["1001111110", "0001000101", "1000000100"].flatMap((lit, floor) => range(10, (i) => (lit[i] === "1" ? box(-1 + i * 11, 29.6 + floor * 11.4, 6.8, 4) : "")))),
+    fill(D, ...range(11, (i) => box(-4.4 + i * 11, 25, 2, 40))),
+    line(M, 0.7, ...range(3, (i) => `M-2 ${n(34.4 + i * 11.4)}H102`)),
+    fill(S, box(8.6, 16, 13.4, 50)),
+    fill(D, box(22, 16, 4, 50)),
+    fill(W, box(-2, 23.4, 10.6, 1.8), box(26, 23.4, 76, 1.8), box(7.6, 14.6, 19.4, 1.8), disc(15.3, 24, 4.6)),
+    line(K, 0.9, "M15.3 20.8V24L14 26.2"),
+    fill(K, ...[33.6, 45].map((y) => box(11.9, y, 3, 5.4) + box(15.7, y, 3, 5.4))),
+    fill(G, "M-2 64V58Q2 54 7 56.6Q12 52.6 17 56Q22 53 27 56.4Q33 53 38 58V64Z", "M76 64V56Q82 52 88 55Q94 51 99 55L104 54V64Z"),
+    fill(F, box(-2, 62, 104, 42)),
+    fill(M, oval(57, 69.6, 34, 5.4)),
+    // A small stage under a canopy, put up for the evening, and a stall with drinks.
+    fill(S, box(38, 37, 38, 25), box(84.4, 53, 14, 7)),
+    fill(P, poly(44, 37.4, 48, 37.4, 56, 62, 40, 62), poly(66, 37.4, 70, 37.4, 75, 62, 59, 62)),
+    fill(K, box(36, 34, 2.4, 29), box(76, 34, 2.4, 29), box(35, 33.6, 44.4, 4)),
+    line(F, 0.6, braces(36, 42.4, 34, 37.2, 8)),
+    fill(W, "M33 34.4Q45 31.4 57 24.8Q69 31.4 81 34.4Z", "M82.6 53.4V51.4Q88.6 49.8 91.4 44.4Q94.2 49.8 100.2 51.4V53.4Z"),
+    fill(M, "M57 24.8Q69 31.4 81 34.4H57Z", "M91.4 44.4Q94.2 49.8 100.2 51.4V53.4H93Z"),
+    ...band(57, 61.4, 15, 11.4),
+    ...person(91.4, 65.6, 11.6, K),
+    fill(K, box(33.6, 60.8, 47, 6), box(84.4, 59, 14, 7)),
+    // Everybody sits on the grass.
+    line(G, 0.6, "M24 86l-.9-2.2M25 86l.3-2.6M26 86l1.3-2M71.4 82l-.9-2.2M72.4 82l.3-2.6M73.4 82l1.3-2M3 79l-.9-2.2M4 79l.3-2.6M5 79l1.3-2"),
+    ...sitter(28, 79.4, 11.4, W, M, K),
+    ...sitter(37, 80, 11, D, G, K, "long"),
+    ...sitter(67.6, 79.4, 11, S, D, K, "bun"),
+    ...sitter(77.6, 79, 11.4, W, M, G),
+    fill(W, "M23.3 93.6V91.3L26.1 91.5Q28.9 92.3 28.9 93.6Z"),
+    line(K, 3.7, "M12.1 91.5L19.6 84.2L24.2 91.3"),
+    line(S, 1.9, "M4.6 85.2L1.8 92.9"),
+    fill(W, "M8.8 93.1Q4.6 86.6 5 80.5Q5.5 77.5 8.8 77.5Q12.1 77.7 12.3 81.4L14.4 91.7Q13.9 93.6 8.8 93.1Z"),
+    line(M, 2.6, "M7.4 80.3L4.8 85.2"),
+    fill(S, "M7.9 78.2L8.1 75.3H10.9L10.4 78.2Z", oval(10.2, 73.7, 2.9, 3.3)),
+    fill(K, "M12.8 71.8Q12.1 69.7 9.3 69.7Q5.8 70 6 73.9Q6.5 76 8.3 76.3Q8.6 73.5 9.3 72.5Q11.1 72.5 12.8 71.8Z"),
+    fill(D, poly(33, 87, 67, 87, 72, 99, 29.4, 99)),
+    line(S, 1, "M37.6 87.6L34.8 98.4M62.6 87.6L66.4 98.4M32.6 90H68"),
+    turned(10, 41, 96, ...sitter(41, 95.2, 21.6, S, D, K, "long")),
+    ...sitter(57, 95.8, 25, W, M, G),
+    line(K, 1, "M73.8 85.4Q75 82 76.2 85.4"),
+    fill(K, box(71, 84.6, 8, 10, 2.2)),
+    fill(D, box(72.4, 89, 5.2, 4.2, 1)),
+    ...sitter(92.4, 95.6, 24, D, G, K, "bob"),
+  ],
+};
+
+/**
+ * A point of an arched roof that spans 24 m, on a circle of `r` metres: `t` runs from -1 at the left wall to 1.
+ * We look along the hall: a metre is `m` units long there, less the further away, and everything runs towards 50 62.
+ */
+const vault = (m: number, r: number, t: number): string => {
+  const angle = t * Math.asin(12 / r);
+  return `${n(50 + m * r * Math.sin(angle))} ${n(62 + m * (6.7 - r * Math.cos(angle)))}`;
+};
+const bow = (m: number, r: number): string => `M${vault(m, r, -1)}A${n(m * r)} ${n(m * r)} 0 0 1 ${vault(m, r, 1)}`;
+
+/** One of the trusses that carry this roof. */
+const truss = (m: number, tone: Tone): Shape[] => [
+  line(tone, 0.19 * m, `M${range(21, (i) => vault(m, i % 2 ? 16.9 : 15.6, i / 10 - 1)).join("L")}`),
+  line(tone, 0.27 * m, bow(m, 16.9), bow(m, 15.6)),
+];
+
+const campusGym: Motif = {
+  ground: D,
+  year: K,
+  shapes: [
+    fill(S, "M42 -2H58L52.6 36H47.4Z"),
+    line(S, 0.6, ...[-0.86, -0.63, -0.4, 0.4, 0.63, 0.86].map((t) => `M${vault(4.3, 16.9, t)}L${vault(2.6, 16.9, t)}`)),
+    fill(P, `${bow(2.6, 16.9)}V67H18.8Z`),
+    // Galleries on both sides.
+    fill(F, "M-2 39.5L18.8 48.5V67L-2 70Z", "M102 39.5L81.2 48.5V67L102 70Z"),
+    fill(K, onlooker(16, 56, 2.3), onlooker(84.2, 56, 2.3), onlooker(94.2, 53.6, 2.9), onlooker(98.6, 53, 3)),
+    fill(F, "M-2 58L18.8 59.4V67L-2 70Z", "M102 58L81.2 59.4V67L102 70Z"),
+    fill(G, box(12, 45.8, 1.6, 22), box(86.4, 45.8, 1.6, 22)),
+    fill(G, "M-2 58L18.8 59.4V61.4L-2 60.8Z", "M102 58L81.2 59.4V61.4L102 60.8Z"),
+    fill(W, "M-2 55.8L18.8 58.4V60.2L-2 58.8Z", "M102 55.8L81.2 58.4V60.2L102 58.8Z"),
+    ...truss(3.1, G),
+    ...truss(4.3, K),
+    // The stage of a school hall has a curtain; the lines on the floor are those of the court.
+    fill(S, "M-2 69.4L18.8 66.4H81.2L102 69.4V104H-2Z", box(33, 47, 34, 17)),
+    fill(P, poly(38, 47, 41, 47, 48, 63, 34, 63), poly(59, 47, 62, 47, 67, 63, 52, 63)),
+    ...band(50, 63, 13.4, 10.2),
+    fill(D, "M28 45H36.4Q36 56 32.6 64H28Z"),
+    fill(D, "M72 45V64H67.4Q64 56 63.6 45Z"),
+    fill(D, `M27 43.6H73V48${"a2.3 1.9 0 0 1-4.6 0".repeat(10)}Z`),
+    line(S, 0.55, "M30.4 50.6V63.6M33 50.6V59M69.6 50.6V63.6M67 50.6V59"),
+    fill(K, box(26, 63, 48, 6), box(20.6, 52, 4.6, 15, 0.6), box(74.8, 52, 4.6, 15, 0.6)),
+    line(G, 0.5, ...[55.7, 59.4, 63.1].map((y) => `M20.6 ${y}H25.2M74.8 ${y}H79.4`)),
+    fill(D, poly(36, 104, 41, 89.4, 59, 89.4, 64, 104)),
+    line(W, 1, "M36 104L41 89.4H59L64 104M41 89.4A9 3.6 0 0 1 59 89.4", "M-4 98Q12 81 50 81T104 98"),
+    ...(["stand", "cheer", "stand", "wave", "stand", "cheer", "stand", "wave", "stand", "cheer"] as const).flatMap(
+      (pose, i) => person(3 + i * 10.4 + ((i * 3) % 4) * 0.6, 77 + ((i * 5) % 3) * 0.5, 11, G, pose, i % 3 ? 1 : -1),
+    ),
+    ...([[8, "stand"], [21, "cheer"], [36, "stand"], [61, "wave"], [76, "stand"], [91, "cheer"]] as const).flatMap(
+      ([x, pose], i) => person(x, 90 - ((i * 2) % 3), 19, K, pose, i % 2 ? 1 : -1),
+    ),
+    // The hoop hangs from the roof; for the evening it is swung up to the side.
+    turned(
+      47,
+      30,
+      27,
+      line(K, 1.6, "M30 27V46"),
+      line(K, 0.8, "M25.6 45.4L30 36L34.4 45.4"),
+      fill(W, box(21.4, 45.1, 17.2, 10.4)),
+      line(K, 1, box(21.4, 45.1, 17.2, 10.4), box(27.2, 49.4, 5.6, 4.4)),
+    ),
+    line(W, 0.5, "M5.5 46.4L6.5 53.4M6.4 48.2L7.5 54M8.1 49.8L8.6 54.2M10 50.4L9.6 53.8M5.9 49.6L9.8 52.4M6.3 51.8L9.6 53.9"),
+    line(D, 1.5, oval(8, 47.6, 3.4, 1.6, 47)),
   ],
 };
 
@@ -1805,6 +1945,8 @@ export const motifs = {
   "fest-lights": festLights,
   postbox,
   campus,
+  "campus-avenue": campusAvenue,
+  "campus-gym": campusGym,
   street,
   shop,
   boba,

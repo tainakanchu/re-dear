@@ -31,10 +31,22 @@ export interface TourSheet {
   stops: Show[];
 }
 
+/** What a year lists in rows after its tours, in this order. */
+const IN_ROWS = ["festival", "campus"] as const;
+
+/** Shows of one kind, below a line that folds them away. */
+export interface RowGroup {
+  category: (typeof IN_ROWS)[number];
+  /** Those that pass the filters, oldest first. */
+  shows: Show[];
+  /** They cannot be folded away; otherwise they are until somebody unfolds them. */
+  alwaysOpen: boolean;
+}
+
 export interface YearGroup {
   year: number;
   tours: TourSheet[];
-  festivals: Show[];
+  rows: RowGroup[];
 }
 
 export interface DoorSection {
@@ -109,15 +121,22 @@ export function eraStart(album: string | null, albumById: ReadonlyMap<string, Al
   return year ? `${year}-01-01` : null;
 }
 
+const hasShows = ({ shows }: { shows: readonly Show[] }) => shows.length > 0;
+
 /** People jump to a year, so a tour is listed again in every calendar year it touches. */
 function groupByYear(shows: readonly Show[], tourById: ReadonlyMap<string, Tour>): YearGroup[] {
   const years = new Map<number, YearGroup>();
   for (const show of [...shows].sort(byDate)) {
     const year = Number(show.date.slice(0, 4));
-    const group = years.get(year) ?? { year, tours: [], festivals: [] };
+    const group = years.get(year) ?? {
+      year,
+      tours: [],
+      rows: IN_ROWS.map((category) => ({ category, shows: [], alwaysOpen: false })),
+    };
     years.set(year, group);
-    if (show.category === "festival") {
-      group.festivals.push(show);
+    const rows = group.rows.find(({ category }) => category === show.category);
+    if (rows) {
+      rows.shows.push(show);
       continue;
     }
     const tour = tourById.get(show.tour);
@@ -162,14 +181,16 @@ export function buildPicker(
     };
     const behind = sources.shows.filter((show) => doorOf(show.region) === door);
     const years = groupByYear(behind, sources.tourById)
-      .map(({ year, tours, festivals }) => ({
-        year,
-        tours: tours
-          .map((sheet) => ({ ...sheet, shows: sheet.stops.filter(visible) }))
-          .filter((sheet) => sheet.shows.length > 0),
-        festivals: festivals.filter(visible),
-      }))
-      .filter((group) => group.tours.length > 0 || group.festivals.length > 0);
+      .map((group) => {
+        const tours = group.tours.map((sheet) => ({ ...sheet, shows: sheet.stops.filter(visible) })).filter(hasShows);
+        const rows = group.rows
+          .map(({ category, shows }) => ({ category, shows: shows.filter(visible) }))
+          .filter(hasShows)
+          // Folded lines alone would look as if there was nothing to pick in this year.
+          .map((listed, i) => ({ ...listed, alwaysOpen: spanning || (i === 0 && tours.length === 0) }));
+        return { year: group.year, tours, rows };
+      })
+      .filter((group) => group.tours.length > 0 || group.rows.length > 0);
     return { door, years };
   });
 

@@ -1,6 +1,6 @@
-import { startTransition, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { flushSync } from "react-dom";
-import { albumById, shows, tourById } from "../../../shared/data.ts";
+import { albumById, schools, shows, tourById } from "../../../shared/data.ts";
 import { OWN_MOTIFS } from "../../../shared/types.ts";
 import { buildPicker, DOORS, type Filters } from "../../lib/picker.ts";
 import { createOwnShowMatcher } from "../../lib/search.ts";
@@ -9,6 +9,7 @@ import { text } from "../../text.ts";
 import { Choice } from "../Choice.tsx";
 import { Icon } from "../icons.tsx";
 import { afterPaint, comeIn, settle } from "../motion.ts";
+import { isMeantSince } from "../press.ts";
 import { listedItem } from "../shows.ts";
 import { motifOf, printPlaces } from "../stampPicture.ts";
 import { useStore } from "../useStore.ts";
@@ -19,7 +20,7 @@ import { Tools } from "./Tools.tsx";
 import { Year } from "./Year.tsx";
 import { YearRail } from "./YearRail.tsx";
 
-const sources = { shows, albumById, tourById };
+const sources = { shows, albumById, tourById, schools };
 const doors = DOORS.map((value) => ({ value, label: text.picker.doors[value] }));
 const { picker } = text;
 
@@ -46,6 +47,8 @@ export function Picker() {
   /** Where the page was before a search, to come back to. */
   const place = useRef(0);
   const arrival = useRef<Animation>(null);
+  /** The line of a fold that was pressed last, and when, in ms. */
+  const folding = useRef<{ line: Element; at: number }>(null);
 
   const view = useMemo(() => buildPicker(sources, filters, kept, era, own), [filters, kept, era, own]);
   const { spanning, sections } = view;
@@ -125,6 +128,19 @@ export function Picker() {
     arrive(1);
   }
 
+  /** What comes after a fold is on the move when that opens or closes: a tap was aimed at what was there before. */
+  function aim(event: MouseEvent) {
+    const button = (event.target as Element).closest("button");
+    if (!button) return;
+    if (button.matches(".fold")) {
+      folding.current = { line: button, at: event.timeStamp };
+      return;
+    }
+    const last = folding.current;
+    if (!last || event.detail === 0 || isMeantSince(last.at, event)) return;
+    if (last.line.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING) event.stopPropagation();
+  }
+
   function searchAll() {
     filter({ onlySelected: false });
     // The button is gone. The next key goes on from the first result, or from the button that is there instead.
@@ -166,7 +182,7 @@ export function Picker() {
         <YearRail key={rail.map(({ id }) => id).join()} years={rail} complete={complete} onJump={jumpTo} />
       )}
 
-      <div ref={list} className="list">
+      <div ref={list} className="list" onClickCapture={aim}>
         {earlier.length > 0 && (
           <>
             <button
@@ -181,7 +197,7 @@ export function Picker() {
             </button>
             <Fold key={era} id="earlier" open={unfolded}>
               {earlier.map((group) => (
-                <Year key={group.year} id={`${filters.door}-${group.year}`} group={group} spanning={false} />
+                <Year key={group.year} id={`${filters.door}-${group.year}`} group={group} />
               ))}
             </Fold>
           </>
@@ -190,7 +206,7 @@ export function Picker() {
           <div key={door}>
             {spanning && <p className="door-label">{picker.doors[door]}</p>}
             {(complete ? years : years.slice(0, FIRST_YEARS)).map((group) => (
-              <Year key={group.year} id={`${door}-${group.year}`} group={group} spanning={spanning} />
+              <Year key={group.year} id={`${door}-${group.year}`} group={group} />
             ))}
           </div>
         ))}

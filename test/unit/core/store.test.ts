@@ -17,7 +17,8 @@ describe("store", () => {
     store.addOwn(campus);
     store.setName("甜".repeat(30));
     store.setEra("x");
-    store.toggleFestivalYear(2023);
+    store.toggleYear("openFestivals", 2023);
+    store.toggleYear("openCampus", 2019);
     store.setDesign("letter");
     store.setSize("feed");
     store.setFilters({ query: "tai" });
@@ -122,10 +123,26 @@ describe("store", () => {
     expect(storage.getItem(STORAGE_KEY)).toContain("future");
     store.addOwn(campus);
     store.setName("n");
+    store.toggleYear("openFestivals", 2023);
+    store.toggleYear("openCampus", 2019);
     store.clear();
     expect(storage.getItem(STORAGE_KEY)).not.toContain("future");
-    const { shows, own, name } = open(storage).getState();
-    expect([shows, own, name]).toEqual([[], [], ""]);
+    const { shows, own, name, openFestivals, openCampus } = open(storage).getState();
+    expect([shows, own, name, openFestivals, openCampus]).toEqual([[], [], "", [], []]);
+  });
+
+  it("keeps the open years of campus shows apart, where a page that does not know them reads the others", () => {
+    const storage = memoryStorage();
+    storage.setItem(STORAGE_KEY, '{"v":1,"shows":["a"],"openFestivals":[2023]}');
+    const store = open(storage);
+    expect(store.getState()).toMatchObject({ openFestivals: [2023], openCampus: [] });
+    for (const year of [2019, 2023, 2019]) store.toggleYear("openCampus", year);
+    expect(JSON.parse(storage.getItem(STORAGE_KEY) ?? "")).toMatchObject({
+      v: 1,
+      shows: ["a"],
+      openFestivals: [2023],
+      openCampus: [2023],
+    });
   });
 
   it("forgets the area when the door changes", () => {

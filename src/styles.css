@@ -1099,13 +1099,20 @@ textarea:focus-visible {
   }
 }
 
-/* Festivals */
+/* Festivals and campus shows */
 
-.festivals h4 {
+/* Two folded lines share the line between them: the second one lies over the gap of the year and the edge of the first. A
+   strip of paper hides what is left of that edge where the pixels of the page are not whole ones of the screen. */
+.picker:not([data-spanning="true"]) .rows + .rows {
+  margin-top: -21px;
+  background: linear-gradient(var(--paper) 2px, transparent 0);
+}
+
+.rows h4 {
   font-size: 17px;
 }
 
-.festivals h4:not(:has(.fold)) {
+.rows h4:not(:has(.fold)) {
   padding-bottom: 6px;
   border-bottom: 1px solid var(--mist);
 }
@@ -1217,7 +1224,7 @@ textarea:focus-visible {
   font-weight: 700;
 }
 
-.row-city {
+.row-where {
   color: var(--grey);
   font-size: 14px;
 }

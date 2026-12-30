@@ -1,5 +1,6 @@
 [
   {"id": "festivals", "title": "音樂祭", "album": null, "motif": "fest-stage", "kind": "festival"},
+  {"id": "campus", "title": "校園場", "album": null, "motif": "campus", "kind": "campus"},
   {"id": "when-nowhere-meet", "title": "When nowhere meet Sweet John!", "album": null, "motif": "guitar", "kind": "coheadline"},
   {"id": "look-on-the-bright-side", "title": "《建議是看開點》音樂會", "short": "建議是看開點", "album": null, "motif": "keys", "kind": "coheadline"},
   {"id": "weep-for-life", "title": "為生活流淚吧", "album": null, "motif": "tissues", "kind": "coheadline"},

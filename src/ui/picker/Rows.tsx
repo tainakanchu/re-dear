@@ -1,41 +1,49 @@
 import { memo, useId, type CSSProperties } from "react";
 import type { Show } from "../../../shared/types.ts";
 import { formatDate } from "../../lib/format.ts";
+import type { RowGroup } from "../../lib/picker.ts";
 import { store } from "../../state/index.ts";
 import { text } from "../../text.ts";
 import { Icon } from "../icons.tsx";
 import { Laid } from "../Laid.tsx";
-import { listedItem, showName, toggleShow } from "../shows.ts";
+import { listedItem, schoolOf, showName, toggleShow } from "../shows.ts";
 import { useStore } from "../useStore.ts";
 import { Clauses } from "./Clauses.tsx";
 import { Fold } from "./Fold.tsx";
 
-interface FestivalsProps {
+/** What the line above them says, and where it is remembered in which years they are unfolded. */
+const LINES = {
+  festival: { heading: text.picker.festivals, years: "openFestivals" },
+  campus: { heading: text.picker.campus, years: "openCampus" },
+} as const;
+
+interface RowsProps {
   year: number;
-  festivals: readonly Show[];
-  /** They cannot be folded away; otherwise they are until somebody unfolds them. */
-  alwaysOpen: boolean;
+  group: RowGroup;
 }
 
-export const Festivals = memo(function Festivals({ year, festivals, alwaysOpen }: FestivalsProps) {
-  const opened = useStore((state) => state.openFestivals.includes(year));
+/** The festivals or the campus shows of a year. */
+export const Rows = memo(function Rows({ year, group: { category, shows, alwaysOpen } }: RowsProps) {
+  const { heading, years } = LINES[category];
+  const opened = useStore((state) => state[years].includes(year));
   const list = useId();
   const open = alwaysOpen || opened;
-  const names = new Set(festivals.map(({ id }) => showName(listedItem(id))));
+  // People know a festival by its name, and a campus show by the school.
+  const names = new Set(shows.map((show) => schoolOf(show) ?? showName(listedItem(show.id))));
   return (
-    <section className="festivals">
+    <section className="rows">
       <h4>
         {alwaysOpen ? (
-          text.picker.festivals
+          heading
         ) : (
           <button
             type="button"
             className="fold"
             aria-expanded={open}
             aria-controls={list}
-            onClick={() => store.toggleFestivalYear(year)}
+            onClick={() => store.toggleYear(years, year)}
           >
-            {text.picker.festivals}
+            {heading}
             <span className="fold-names">{[...names].join("、")}</span>
             <Icon name="down" />
           </button>
@@ -44,7 +52,7 @@ export const Festivals = memo(function Festivals({ year, festivals, alwaysOpen }
       {/* Search results do not unfold, they are there at once. */}
       <Fold key={String(alwaysOpen)} id={list} open={open}>
         <ul>
-          {festivals.map((show, i) => (
+          {shows.map((show, i) => (
             <li key={show.id} style={{ "--nth": i } as CSSProperties}>
               <Row show={show} />
             </li>
@@ -74,7 +82,7 @@ const Row = memo(function Row({ show }: { show: Show }) {
       <span className="row-name">
         <Clauses>{showName(listedItem(show.id))}</Clauses>
       </span>
-      <span className="row-city">{show.city}</span>
+      <span className="row-where">{schoolOf(show) ?? show.city}</span>
     </button>
   );
 });

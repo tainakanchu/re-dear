@@ -7,8 +7,9 @@ export type Region = "TW" | "CN" | "HK" | "MO" | "JP" | "KR" | "SG" | "MY" | "TH
  * coheadline – a shared live house bill
  * milestone  – a first (first show in Japan, …) or another turning point that is not a headline show
  * festival   – a music festival
+ * campus     – an event of a school or its students
  */
-export type Category = "oneman" | "coheadline" | "milestone" | "festival";
+export type Category = "oneman" | "coheadline" | "milestone" | "festival" | "campus";
 
 export interface Source {
   url: string;
@@ -27,6 +28,7 @@ export interface Show {
   /** Chinese name, such as 高雄. */
   city: string;
   region: Region;
+  /** For a campus show the school, by its official name without 國立 or 私立, or the hall if it was held outside. */
   venue: string;
   category: Category;
   /** Drawing for a show whose tour's motif does not fit, such as a festival. */
