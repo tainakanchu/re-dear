@@ -1,6 +1,6 @@
 import { schools, showById, tourById } from "../../shared/data.ts";
 import type { Show } from "../../shared/types.ts";
-import { withoutYear, type StampItem } from "../art/stamp.ts";
+import { stampName, withoutYear, type StampItem } from "../art/stamp.ts";
 import { keptOf } from "../lib/five.ts";
 import { formatDate } from "../lib/format.ts";
 import { selectionItems, type SelectionItem } from "../lib/picker.ts";
@@ -20,9 +20,14 @@ export function listedItem(id: string): SelectionItem {
   return item;
 }
 
+const isStop = ({ tour }: StampItem): boolean => tour?.kind === "oneman" || tour?.kind === "coheadline";
+
 /** What a show goes by in a message: a stop of a tour or a series by its city, everything else by its name. */
-export const showName = ({ name, city, tour }: StampItem): string =>
-  tour?.kind === "oneman" || tour?.kind === "coheadline" ? city : withoutYear(name);
+export const showName = (item: StampItem): string => (isStop(item) ? item.city : withoutYear(item.name));
+
+/** The same where nothing around it tells of which tour it is a stop. */
+export const fullName = (item: StampItem): string =>
+  isStop(item) ? `${stampName(item)} ${item.city}` : withoutYear(item.name);
 
 /** What people call the school of a campus show. One that was held in a hall outside has none. */
 export const schoolOf = ({ category, venue }: Show): string | undefined =>

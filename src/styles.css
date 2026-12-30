@@ -190,7 +190,7 @@ label,
 .cover-how,
 .problem,
 .picker-head > p,
-.chooser > p,
+.chooser-head > p,
 .share-lines > p,
 .more p,
 .finished figcaption,
@@ -1570,10 +1570,13 @@ textarea:focus-visible {
 }
 
 .chooser {
-  position: relative;
   min-width: 0;
   /* It lies over the letter while that makes room for it. */
   background: var(--paper);
+}
+
+.chooser-head {
+  position: relative;
 }
 
 /* What has been exchanged is said in the place of the line above the stamps, so that none of them is covered. */
@@ -1581,7 +1584,7 @@ textarea:focus-visible {
   position: absolute;
   z-index: 1;
   right: 0;
-  bottom: calc(100% - 1.7em - 4px);
+  bottom: -4px;
   left: 0;
   transition: opacity var(--time-put-on) var(--ease-paper);
 }
@@ -1609,13 +1612,41 @@ textarea:focus-visible {
   font-family: var(--serif);
 }
 
-/* Here names are written out, over the lower end of the picture if they take two or three lines. */
+/* With a mouse it would take the scrollbar to see more than three of them, so all lie there in rows, below the line that
+   goes along with them. */
+@media (min-width: 960px), (hover: hover) and (pointer: fine) {
+  .chooser-head {
+    position: sticky;
+    z-index: 2;
+    top: 0;
+    display: grid;
+    align-items: center;
+    min-height: 48px;
+    margin-top: -10px;
+    background: var(--paper);
+  }
+
+  .chooser .quiet {
+    bottom: 0;
+  }
+
+  .chooser-row {
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+    grid-auto-flow: row;
+    row-gap: 10px;
+    overflow: visible;
+  }
+}
+
+/* Here names are written out, over the lower end of the picture if they take several lines. */
 .chooser .stamp-title {
-  max-height: max(3.4em, 5.8ch);
+  max-height: max(4.5em, 7.6ch);
   margin: 0 5px 0 -2px;
   padding: 0.1em 0 0 2px;
   background: var(--white);
   font-size: 14px;
+  /* Smaller if a word is wider than the stamp: AFTERNIGHT. */
+  font-size: min(14px, calc((100cqi - 17px) / var(--word)));
   white-space: normal;
 }
 
@@ -1762,7 +1793,7 @@ textarea:focus-visible {
 
   /* Whoever can choose sees what there is to choose from. */
   .side .panel[data-choice="true"] {
-    --letter: calc((100vh - 2 * var(--frame) - 320px) * 0.5625);
+    --letter: calc((100vh - 2 * var(--frame) - 372px) * 0.5625);
 
     grid-template-columns: clamp(160px, var(--letter), 100% - 168px) minmax(0, 1fr);
   }
