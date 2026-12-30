@@ -1,7 +1,7 @@
 /** The words on the image. Nothing here counts what a person has been to: fans are not to be compared. */
 export const letterText = {
   greeting: "Dear Sweet John,",
-  closing: "With love,",
+  closing: "Yours truly,",
   /** Signs the letter when no nickname is given. */
   someone: "台下的我",
   thanks: ["謝謝你們。", "有你們的晚上，", "我都好好收著。"],

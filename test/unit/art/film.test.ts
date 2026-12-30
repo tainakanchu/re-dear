@@ -148,12 +148,12 @@ describe("release", () => {
 });
 
 describe("pen", () => {
-  it("knows how to write every letter of the Latin lines", () => {
-    for (const char of letterText.greeting + letterText.closing + letterText.film.byHand) {
-      const letter = penLetters[char];
-      expect(letter, char).toBeDefined();
-      expect(letter!.advance).toBeGreaterThan(0);
-      for (const stroke of letter!.strokes) {
+  it("knows how to write every letter of the Latin lines, and no others", () => {
+    const words = letterText.greeting + letterText.closing + letterText.film.byHand;
+    expect(Object.keys(penLetters).sort()).toEqual([...new Set(words)].sort());
+    for (const { advance, strokes } of Object.values(penLetters)) {
+      expect(advance).toBeGreaterThan(0);
+      for (const stroke of strokes) {
         expect(stroke.length % 2).toBe(0);
         expect(stroke.length).toBeGreaterThanOrEqual(4);
       }

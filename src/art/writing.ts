@@ -1,4 +1,5 @@
 /** Lines of handwriting that can be shown while they are being written. */
+import { fonts } from "./fonts.ts";
 import { PEN_EM, penLetters } from "./pen.ts";
 import type { Context2D } from "./scene.ts";
 import { measureWith, write, type Line } from "./typeset.ts";
@@ -153,7 +154,7 @@ export function createWriting(line: Line, scale = 1): Writing {
   const start = line.x - (align === "right" ? width : align === "center" ? width / 2 : 0);
   // The path of the nib belongs to one font. If another one stands in for it, the line has another length.
   const advance = [...text].reduce((sum, char) => sum + (penLetters[char]?.advance ?? 0), 0);
-  const fits = Math.abs((advance * size) / PEN_EM - natural) < size * 0.02;
+  const fits = font === fonts.latinHand && Math.abs((advance * size) / PEN_EM - natural) < size * 0.02;
   const { clock, soft } =
     (fits && nibTiming(text, size)) || sweepTiming(text, size, (part) => measure(part, font, size) * squeeze);
 
@@ -161,7 +162,7 @@ export function createWriting(line: Line, scale = 1): Writing {
   const left = Math.floor(start - size * 0.2);
   const top = Math.floor(line.y - size);
   canvas.width = Math.ceil((width + size * 0.8) * scale);
-  canvas.height = Math.ceil(size * 1.4 * scale);
+  canvas.height = Math.ceil(size * 1.5 * scale);
   ink.scale(scale, scale);
   write(ink, { ...line, x: line.x - left, y: line.y - top });
 

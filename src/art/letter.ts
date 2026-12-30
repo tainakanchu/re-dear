@@ -140,7 +140,7 @@ interface Signature {
 const SIGNATURE_WIDTH = 520;
 
 /** Long names shrink first and then take a second line. */
-function setSignature(ctx: Context2D, name: string): Signature {
+function setSignature(ctx: Context2D, name: string, ruled = false): Signature {
   const measure = measureWith(ctx);
   const width = SIGNATURE_WIDTH;
   const full = 46;
@@ -150,7 +150,9 @@ function setSignature(ctx: Context2D, name: string): Signature {
   const longest = Math.max(...lines.map((text) => measure(text, fonts.hand, 40)));
   const size = single >= 34 ? single : Math.max(34, Math.min(40, (40 * width) / longest));
   const leading = size * 1.25;
-  return { lines, size, leading, rise: (lines.length - 1) * leading + 68 };
+  // The y of the closing hangs down to the name. Two lines leave no room to lift it, and on ruled paper it has its line.
+  const rise = lines.length === 1 && !ruled ? 78 : (lines.length - 1) * leading + 68;
+  return { lines, size, leading, rise };
 }
 
 /** The closing and the name, set to the right. */
@@ -254,7 +256,7 @@ function drawWrittenLetter(ctx: Context2D, { items, name, size: format }: Letter
   const top = page.greeting + 26;
   const baselines = body.map((_, i) => top + (i + 1) * leading);
   const listTop = top + body.length * leading + (roomy ? 6 : 14);
-  const signature = setSignature(ctx, name);
+  const signature = setSignature(ctx, name, true);
   // The closing is about 60 high.
   const area = { x: LEFT, y: listTop, w: RIGHT - LEFT, h: page.signature - signature.rise - 60 - listTop };
   const { list, free, placed } = layoutList(ctx, items, area, leading);

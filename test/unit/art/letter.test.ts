@@ -54,7 +54,7 @@ describe("renderLetter", () => {
     const words = render(options).written.map(({ text }) => text);
     for (const line of FOOTER) expect(words).toContain(line);
     expect(words).toContain("Dear Sweet John,");
-    expect(words).toContain("With love,");
+    expect(words).toContain("Yours truly,");
   });
 
   it("says the same things on every stamp of a letter: name, city and date, or the city alone", () => {
@@ -105,6 +105,18 @@ describe("renderLetter", () => {
     }
   });
 
+  it("keeps the name clear of the y that hangs down from the closing", () => {
+    for (const design of DESIGNS) {
+      for (const name of ["小安", "一二三四五六七八九十一二三四五六七八九十"]) {
+        const { written } = render({ count: 3, name, design });
+        const closing = written.find(({ text }) => text === letterText.closing)!;
+        const first = written.find(({ text }) => name.startsWith(text))!;
+        const gap = first.y - first.size * 0.8 - (closing.y + closing.size * 0.4);
+        expect(gap).toBeGreaterThan(design === "letter" ? 5 : 10);
+      }
+    }
+  });
+
   it("puts the latest stamps on the cover, or the chosen ones", () => {
     const items = nights(20);
     const shown = (coverStampIds?: string[]) =>
@@ -128,7 +140,7 @@ describe("renderLetter", () => {
   it("signs with the name, in two lines when it is long, and never with a gap", () => {
     const signature = (name: string) => {
       const { written } = render({ count: 3, name });
-      const closing = written.findIndex(({ text }) => text === "With love,");
+      const closing = written.findIndex(({ text }) => text === "Yours truly,");
       return written.slice(0, closing).filter(({ right }) => Math.abs(right - 980) < 0.01);
     };
     expect(signature("小安").map(({ text }) => text)).toEqual(["小安"]);

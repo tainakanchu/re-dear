@@ -41,8 +41,8 @@ export function writeFirstLetter(options: Options, width: number): FirstLetter {
   const words = [
     write(greeting, 1000, 800),
     ...thanks.map((line, i) => write(line, 1700 + i * 180, 220)),
-    write(closing, 1750, 420),
-    ...name.map((line) => write(line, 2150, 200)),
+    write(closing, 1750, 500),
+    ...name.map((line) => write(line, 2230, 200)),
   ];
   const step = Math.min(220, STAMPS_MS / stamps.length);
   const tracks = stamps.map((place, i) => {

@@ -115,7 +115,7 @@ export function drawClosed(ctx: Context2D, stroke: number): void {
 function closingWords({ thanks, closing, name }: StampLetter, from: number): { line: Line; span: Span }[] {
   const lines = [
     ...thanks.map((line) => ({ line, effort: line.text.length })),
-    { line: closing, effort: 14 },
+    { line: closing, effort: 17 },
     ...name.map((line) => ({ line, effort: Math.min(6, 2 + line.text.length) })),
   ];
   const pace = (STILL - from) / lines.reduce((sum, { effort }) => sum + effort, 0);
