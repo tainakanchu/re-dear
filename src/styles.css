@@ -27,18 +27,21 @@
   --ease-paper: cubic-bezier(0.2, 0.8, 0.2, 1);
   --ease-leave: cubic-bezier(0.5, 0, 0.8, 0.4);
   /* The page itself, which has a long way and nobody to push it. */
-  --ease-slide: cubic-bezier(0.6, 0, 0.15, 1);
+  --ease-slide: cubic-bezier(0.6, 0.1, 0.3, 1);
   --time-press: 120ms;
   --time-put-on: 200ms;
   --time-short: 260ms;
   --time-move: 420ms;
   --time-page: 600ms;
-  --time-slide: 1200ms;
+  --time-slide: 750ms;
+  /* The page slides past the letter on the cover, and one wants to see how that unfolds. */
+  --time-unfold: 1600ms;
 
   /* Heights of what stays in view while the list scrolls, and of what the quiet bar covers for a moment. */
   --fields: 54px;
   --tools: 60px;
-  --bar: calc(68px + env(safe-area-inset-bottom));
+  --buttons: 68px;
+  --bar: calc(var(--buttons) + env(safe-area-inset-bottom));
   --notice: 66px;
 }
 
@@ -62,6 +65,7 @@
     --time-move: 0ms;
     --time-page: 0ms;
     --time-slide: 0ms;
+    --time-unfold: 0ms;
   }
 }
 
@@ -144,6 +148,7 @@ button,
 select,
 a,
 label,
+.cover-letter,
 .letter-paper {
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
@@ -440,6 +445,11 @@ textarea:focus-visible {
 
 /* The first screen */
 
+/* It gets shorter when the keyboard of a phone makes the window lower. Then the browser has to hold on to the list. */
+.cover-way {
+  overflow-anchor: none;
+}
+
 .cover {
   --edge: clamp(20px, 6vw, 40px);
   --height: max(640px, calc(100svh - 2 * var(--frame)));
@@ -449,6 +459,11 @@ textarea:focus-visible {
   height: var(--height);
   overflow: clip;
   background: var(--paper);
+}
+
+/* The words and the letter share one page. */
+.cover-page {
+  display: contents;
 }
 
 /* Like the notice that a post office stamps on an envelope. */
@@ -526,6 +541,10 @@ textarea:focus-visible {
   margin: 28px 0 0 auto;
 }
 
+.cover-letter[data-closed="true"] {
+  cursor: pointer;
+}
+
 .preview {
   position: relative;
   width: 100%;
@@ -590,6 +609,86 @@ textarea:focus-visible {
     width: min(44vw, calc((var(--height) - clamp(32px, 7svh, 72px)) * var(--ratio)));
     /* The picture is made of whole pixels and can end a little too early. Then no line of paper may show below it. */
     margin: 0 var(--edge) -1px 0;
+  }
+}
+
+/* The scroll unfolds the letter (way.ts). The way past the cover is longer for that, and what one looks at stays in the
+   window, at its lower edge: there the envelope is cut off, also when the browser takes its bars away. All of it has to be
+   seen meanwhile. A window that is too low for that, as on a phone on its side, shows the letter open, and so does a browser
+   that hides in the old way what reaches out of the cover: nothing can stay in there. */
+@supports (overflow: clip) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    @media (max-width: 719px) and (min-height: 440px) {
+      /* It is longer than that, but here the script reads how high the window is with all the bars of the browser. */
+      .cover-way {
+        min-height: 100svh;
+      }
+
+      /* The words have a sheet of their own, which leaves; the letter lies below it on the pink. */
+      .cover {
+        grid-template-rows: auto minmax(125svh, 1fr);
+        height: auto;
+        min-height: calc(var(--height) + 120svh);
+        background: none;
+      }
+
+      .cover-page {
+        z-index: 1;
+        display: grid;
+        grid-area: 1 / 1;
+        padding-bottom: 28px;
+        background: var(--paper);
+        box-shadow: var(--shadow);
+      }
+
+      .cover-letter {
+        --below: 0px;
+
+        position: sticky;
+        bottom: var(--below);
+        grid-area: 1 / 1 / 3 / 2;
+        align-self: end;
+        justify-self: center;
+        width: min(100%, calc((100svh - var(--top) - var(--below)) * var(--ratio)));
+        margin: 0;
+      }
+
+      /* The bar is there as soon as there is a letter to send. The safe area in it comes and goes with the bars of the
+         browser while one scrolls: the letter moves along, but its size and its unfolding must not depend on that. */
+      .cover-way[data-own="true"] .cover-letter {
+        --below: var(--buttons);
+
+        translate: 0 calc(-1 * env(safe-area-inset-bottom));
+      }
+    }
+
+    /* A narrower window has to be higher: there the words take more lines, and the bar lies below them. */
+    @media (min-width: 720px) and (min-height: 660px), (min-width: 1024px) and (min-height: 540px) {
+      /* The cover fills the window and stays in it for 90svh. */
+      .cover-way {
+        display: grid;
+        align-items: end;
+        height: calc(190svh - 2 * var(--frame));
+        min-height: 100svh;
+      }
+
+      .cover {
+        --below: var(--frame);
+        --height: calc(100svh - var(--frame) - var(--below));
+
+        position: sticky;
+        bottom: var(--below);
+      }
+
+      .cover-way[data-own="true"] .cover {
+        --below: max(var(--frame), var(--bar));
+      }
+
+      /* In a low window the words need the room above it. */
+      .cover-note {
+        margin-top: clamp(20px, 100svh - 545px, var(--edge));
+      }
+    }
   }
 }
 
@@ -2122,7 +2221,7 @@ textarea:focus-visible {
    search while it is used. The keyboard of a phone can make a window low, too: what has the focus must not jump then. */
 @media (max-height: 480px) and (max-width: 959px) {
   :root {
-    --bar: calc(52px + env(safe-area-inset-bottom));
+    --buttons: 52px;
   }
 
   .picker:not([data-spanning="true"]) > .tools:not(:focus-within) ~ * {

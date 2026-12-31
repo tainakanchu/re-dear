@@ -15,24 +15,21 @@ export interface EnvelopeState {
 
 /** The envelope reaches over both sides of the image by this much. */
 const OVER = 30;
-const HEIGHT = 780;
+export const HEIGHT = 780;
 /** From the fold to the tip. */
-const FLAP = 484;
+export const FLAP = 484;
 /** The dark lining begins this far from the sides, so that the sheet covers it when it is out. */
 const LINING = 98;
 /** Along the two sides of the flap it shows as a narrow edge, so that the envelope can be made out from afar. */
 const EDGE = 12;
 /** How much of the sheet can be seen in the open envelope, below the fold. */
-const PEEK = 46;
+export const PEEK = 46;
 
 /** How far a shadow falls for every pixel of height, to the lower right like all of them. */
-const LIGHT = { x: 0.24, y: 0.32 };
+export const LIGHT = { x: 0.24, y: 0.32 };
 
 /** The edge the flap turns over. */
-const foldOf = ({ pocket: [side] }: Page): number => side - 22;
-
-/** From where the sheet is when it is in the envelope to its place on the image. */
-const sheetTravel = (page: Page): number => foldOf(page) + PEEK - page.paper.y;
+export const foldOf = ({ pocket: [side] }: Page): number => side - 22;
 
 /**
  * A flap in its own plane, y down from the fold. The lines of a smaller one run beside those of the full size, and so do
@@ -99,8 +96,9 @@ function drawBack(ctx: Context2D, page: Page, turn: number, edge: number): void 
   polygon(ctx, palette.salmon, left, fold, right, fold, right, bottom, left, bottom);
   const open = Math.cos(turn) < 0;
   if (open) drawFlap(ctx, page, turn, edge);
-  // The lining goes on behind the pocket; while the flap is closed its edge keeps clear of the fold.
-  const [from, to, top] = [LINING - OVER, width + OVER - LINING, fold + (open ? -1 : 3)];
+  // The lining goes on behind the pocket, a little under that of the flap: no line may show between the two. While the flap
+  // is closed its edge keeps clear of the fold.
+  const [from, to, top] = [LINING - OVER, width + OVER - LINING, fold + (open ? -3 : 3)];
   polygon(ctx, palette.ink, from, top, to, top, to, fold + 240, from, fold + 240);
 }
 
@@ -126,22 +124,52 @@ function drawFront(ctx: Context2D, page: Page, turn: number): void {
   if (Math.cos(turn) >= 0) drawFlap(ctx, page, turn, EDGE);
 }
 
+/** What is different about a sheet that is folded. */
+interface Folded {
+  /** Its upper edge on the finished image. */
+  top: number;
+  /** Draws what hangs over the pocket. */
+  drawOver?: () => void;
+}
+
 /**
  * The envelope with the sheet in it, in the coordinates of the image. `drawSheet` draws the sheet where it lies on the
  * finished image; it is moved and hidden by the pocket as `out` says.
  */
-export function drawEnvelope(ctx: Context2D, page: Page, { flap, out }: EnvelopeState, drawSheet: () => void): void {
+export function drawEnvelope(
+  ctx: Context2D,
+  page: Page,
+  { flap, out }: EnvelopeState,
+  drawSheet: () => void,
+  { top, drawOver }: Folded = { top: page.paper.y },
+): void {
   const turn = Math.PI * flap;
+  // From where the sheet is when it is in the envelope to its place on the image.
+  const down = (1 - out) * (foldOf(page) + PEEK - top);
   // The finished picture has no such edge beside the sheet: it goes while the sheet comes out.
   drawBack(ctx, page, turn, EDGE * (1 - out));
   ctx.save();
   ctx.beginPath();
   ctx.rect(-page.width, -2 * page.height, 3 * page.width, 2 * page.height + foldOf(page) + HEIGHT - 20);
   ctx.clip();
-  ctx.translate(0, (1 - out) * sheetTravel(page));
+  ctx.translate(0, down);
   drawSheet();
   ctx.restore();
   drawFront(ctx, page, turn);
+  if (!drawOver) return;
+  ctx.save();
+  ctx.translate(0, down);
+  drawOver();
+  ctx.restore();
+}
+
+/** Lays the envelope with its fold at this height of the image, turned by `tilt` degrees, as a share of its size. */
+export function layEnvelope(ctx: Context2D, page: Page, fold: number, tilt: number, size = 1): void {
+  const [x, y] = [page.width / 2, foldOf(page) + HEIGHT / 2];
+  ctx.translate(x, fold + (size * HEIGHT) / 2);
+  ctx.rotate((tilt * Math.PI) / 180);
+  ctx.scale(size, size);
+  ctx.translate(-x, -y);
 }
 
 /**
@@ -151,8 +179,5 @@ export function drawEnvelope(ctx: Context2D, page: Page, { flap, out }: Envelope
 export function moveEnvelope(ctx: Context2D, page: Page, away: number, tilt = 0): void {
   const fold = foldOf(page);
   const middle = Math.max((page.height - HEIGHT) / 2, FLAP + 30);
-  const [x, y] = [page.width / 2, fold + HEIGHT / 2];
-  ctx.translate(x, y + away * (middle - fold));
-  ctx.rotate((tilt * Math.PI) / 180);
-  ctx.translate(-x, -y);
+  layEnvelope(ctx, page, fold + away * (middle - fold), tilt);
 }

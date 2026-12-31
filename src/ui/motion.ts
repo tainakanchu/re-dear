@@ -5,7 +5,7 @@
  * can happen at once.
  */
 
-type Time = "press" | "put-on" | "short" | "move" | "page" | "slide";
+type Time = "press" | "put-on" | "short" | "move" | "page" | "slide" | "unfold";
 type Ease = "paper" | "leave" | "slide";
 
 const token = (name: string): string => getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim();
@@ -149,34 +149,44 @@ export function reveal(element: Element): void {
 /** Whoever does one of these wants to go on alone. */
 const grips = ["pointerdown", "touchstart", "wheel", "keydown"] as const;
 
+/** When somebody has last stopped the page on its way, in ms. */
+let stopped = -Infinity;
+
+/** So soon after that a click belongs to the touch that has stopped the page. */
+export const hasJustStopped = (): boolean => performance.now() - stopped < 500;
+
 /**
- * Slides the page down to an element, a short way in less time than a long one, and tells when it is there. The first
- * touch ends it wherever it is.
+ * Slides the page to where `to` says, a way that is shorter than the window in less time, and tells when it is there. The
+ * first touch ends it wherever it is.
  */
-export function slideTo(element: Element, arrived: () => void): void {
-  const { duration, ease } = pace("slide", "slide");
+export function slide(to: () => number, time: "slide" | "unfold", arrived?: () => void): void {
+  const { duration, ease } = pace(time, "slide");
   const from = window.scrollY;
-  const margin = parseFloat(getComputedStyle(element).scrollMarginTop);
-  // Measured on every step: what lies above may still change its height.
-  const way = () => window.scrollY + element.getBoundingClientRect().top - margin - from;
-  const length = duration * Math.min(1, 0.35 + Math.abs(way()) / (3 * window.innerHeight));
+  // Asked on every step: what lies above may still change its height.
+  const way = () => to() - from;
+  const length = duration * Math.min(1, 0.3 + (0.85 * Math.abs(way())) / window.innerHeight);
   const begin = now();
-  let request = requestAnimationFrame(function slide() {
+  let request = requestAnimationFrame(function step() {
     const share = Math.min(1, (now() - begin) / length);
     window.scrollTo(0, from + way() * ease(share));
-    if (share < 1) request = requestAnimationFrame(slide);
+    if (share < 1) request = requestAnimationFrame(step);
     else {
       end();
-      arrived();
+      arrived?.();
     }
   });
   function end(): void {
     cancelAnimationFrame(request);
-    setMoving(slideTo, false);
-    for (const grip of grips) window.removeEventListener(grip, end, true);
+    setMoving(slide, false);
+    for (const grip of grips) window.removeEventListener(grip, stop, true);
   }
-  setMoving(slideTo, true);
-  for (const grip of grips) window.addEventListener(grip, end, { capture: true, passive: true });
+  function stop(): void {
+    // The second one of a double tap comes sooner than that, and it means the same as the first.
+    if (now() - begin > 500) stopped = performance.now();
+    end();
+  }
+  setMoving(slide, true);
+  for (const grip of grips) window.addEventListener(grip, stop, { capture: true, passive: true });
 }
 
 /** Ends every movement, so that the page can be scrolled to where something will be. */

@@ -23,6 +23,7 @@ import { letterText } from "./messages.ts";
 import { palette } from "./palette.ts";
 import { drawScene, type Context2D } from "./scene.ts";
 import { BEAT, landingOrder, landingTimes, overlap, POSE } from "./score.ts";
+import { gently, progress, type Span } from "./span.ts";
 import { seeded, STAMP } from "./stamp.ts";
 import { write, type Line } from "./typeset.ts";
 import { createWriting } from "./writing.ts";
@@ -38,8 +39,6 @@ export interface Film {
   release(): void;
 }
 
-type Span = readonly [from: number, to: number];
-
 const page = PAGES.story;
 
 // An odd number of poses for the flap: with an even one it would stand on its edge in the middle and not be seen.
@@ -49,8 +48,6 @@ const GREETING: Span = [19 * POSE, 34 * POSE];
 const STILL = 13.5 * BEAT;
 const END = 16 * BEAT;
 
-const progress = (time: number, [from, to]: Span) => Math.min(1, Math.max(0, (time - from) / (to - from)));
-const gently = (share: number) => (1 - Math.cos(Math.PI * share)) / 2;
 /** Times are sums of poses, which floating point numbers cannot hold exactly. */
 const reached = (time: number, moment: number) => time > moment - 1e-6;
 

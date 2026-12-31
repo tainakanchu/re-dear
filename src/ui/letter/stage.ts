@@ -1,21 +1,21 @@
 /**
  * A letter on a canvas of the page. At rest it is exactly the picture that is sent. In between, its stamps move by
- * themselves, or the whole sheet slips into its envelope and out of it again.
+ * themselves, or the whole sheet slips into its envelope and out of it again, or the scroll unfolds it.
  */
 import { drawEnvelope, moveEnvelope } from "../../art/envelope.ts";
 import { drawStamp, restingPose, type StampPose } from "../../art/landing.ts";
 import type { PlacedStamp } from "../../art/layout.ts";
-import { drawBlankSheet, drawGround, drawSheet, PAGES, renderLetter, type Page } from "../../art/letter.ts";
+import { drawGround, drawSheet, PAGES, renderLetter, type Page } from "../../art/letter.ts";
 import type { StampItem } from "../../art/stamp.ts";
-import { afterPaint, now, pace, setMoving, turnOf, whenIdle, type Pace } from "../motion.ts";
-import { CLOSED, endOf, OPEN, poseAt, type Course, type Cue } from "./course.ts";
+import { afterPaint, now, pace, quiet, setMoving, turnOf, whenIdle, type Pace } from "../motion.ts";
+import { endOf, OPEN, poseAt, type Course, type Cue } from "./course.ts";
 import * as cues from "./cues.ts";
-import { writeFirstLetter, type Word } from "./firstLetter.ts";
 import { fly, heldInList, targetOf, type Flight, type Target } from "./flight.ts";
 import type { Options } from "./letter.ts";
 import { between, canvasFor, drawPaper, paperOf, WIDTH } from "./pages.ts";
 import { createPictures, layDown, type LaidPicture } from "./pictures.ts";
 import { advance, passed, poseOf, rearrange, settled, type Paces, type Place, type Track, type Tracks } from "./tracks.ts";
+import { createUnfolding, STILL, type Unfolding } from "./unfolding.ts";
 
 /** The share of its time after which a flying stamp is over its place and is put down on the letter itself. */
 const OVER_ITS_PLACE = 0.62;
@@ -28,12 +28,13 @@ export interface Stage {
   show: (options: Options, fonts: Promise<unknown>) => void;
   /** Puts the letter into its envelope as if it was going to be sent, and opens it again. */
   post: () => void;
-  /** Shows only the closed envelope. */
-  close: () => void;
-  /** Opens it: the sheet comes out, is written and gets its stamps. */
-  open: () => void;
-  /** Ends every movement. */
-  finish: () => void;
+  /**
+   * Shows the letter when the scroll has unfolded this share of it: at 0 its envelope is closed, at 1 it is at rest.
+   * `covered` is the share of the picture, from above, that the words of the page still lie over.
+   */
+  unfold: (done: number, covered?: number) => void;
+  /** Opens the flap of the closed envelope that far, from 0 to 1, if the scroll has not opened it further. */
+  lift: (flap: number) => void;
   dispose: () => void;
 }
 
@@ -94,7 +95,6 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
   let sheet: { picture: HTMLCanvasElement; page: Page } | undefined;
   /** The paper as it was. The new one fades in over it from one moment to the other. */
   let former: { picture: HTMLCanvasElement; from: number; to: number } | undefined;
-  let words: readonly Word[] = [];
   let laid: ReadonlyMap<string, LaidPicture> = new Map();
   let tracks: Tracks = new Map();
   let paces: Paces = { glide: still, land: still, drop: still, lift: still };
@@ -104,8 +104,11 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
   let shape: { from: Page; to: Page; begin: number } | undefined;
   /** The picture of the letter that has just come out. */
   let finished: { options: Options; picture: HTMLCanvasElement } | undefined;
-  /** The envelope is closed, or it is just being opened for the first time. */
-  let unread = false;
+  /** How far the scroll has unfolded the letter, if it does, and with what it is drawn on the way. */
+  let unfolded: { done: number; covered?: number } | undefined;
+  let unfolding: Unfolding | undefined;
+  /** How far the flap is open anyway. */
+  let lifted = 0;
   /** All fonts for `wanted` are there. */
   let ready = false;
   /** Something has been drawn without them. */
@@ -122,6 +125,7 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
   /** On the move, two pixels to a point are sharp enough. */
   const movingWidth = () => widthAt(Math.min(2, window.devicePixelRatio));
   const canMove = () => context !== null && shown !== undefined && inView && pace("move").duration > 0;
+  const isFolded = () => unfolded !== undefined && unfolded.done < 1;
 
   function run(): void {
     request ||= requestAnimationFrame(frame);
@@ -155,14 +159,18 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
     setMoving(canvas, false);
     endFlights("end");
     prepared = sheet = former = course = shape = undefined;
-    words = [];
     laid = new Map();
-    swapping = unread = false;
+    swapping = false;
     if (outdated) {
       pictures.clear();
-      finished = undefined;
+      finished = unfolding = undefined;
     }
     outdated = false;
+    if (isFolded()) {
+      shown = undefined;
+      drawUnfolded();
+      return;
+    }
     const width = restingWidth();
     if (!context || !wanted || !inView || width === 0) {
       // It is drawn when it comes into view.
@@ -182,12 +190,14 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
     finished = undefined;
     tracks = settled(shown.stamps.map(placeOf));
     if (moves) whenIdle(getReady);
+    // Whoever has come back from the list may go on to where it is folded.
+    if (unfolded) whenIdle(() => inView && !isFolded() && wanted && unfoldingOf(wanted));
   }
 
   /** Draws everything again, the pictures of the stamps too, as soon as nothing is moving. */
   function drawAgain(): void {
     outdated = true;
-    if (request === 0 && !queued && !unread) rest();
+    if (request === 0 && !queued) rest();
   }
 
   /** Makes the pictures of the stamps while nobody waits for them, one at a time. */
@@ -202,7 +212,7 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
 
   function change(): void {
     queued = false;
-    if (unread || !wanted) return;
+    if (!wanted) return;
     if (wanted === (prepared ?? shown)?.options) {
       if (restless && request === 0) rest();
       return;
@@ -363,8 +373,7 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
     const time = now();
     if (prepared) begin(prepared, time);
     prepared = undefined;
-    const moving =
-      advance(tracks, time, paces) || words.some((word) => time < word.begin + word.duration) || time < (former?.to ?? 0);
+    const moving = advance(tracks, time, paces) || time < (former?.to ?? 0);
     draw(time);
     if (course && time >= endOf(course)) {
       const { then } = course;
@@ -401,7 +410,6 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
       const [up, down] = [page.paper.y - sheetPage.paper.y, page.pocket[0] - sheetPage.pocket[0]];
       ctx.translate(0, up + pose.out * Math.max(0, down - up));
       drawPapers(ctx, time);
-      for (const { writing, begin: start, duration } of words) writing.draw(ctx, (time - start) / duration);
       drawStamps(ctx, time, false);
     });
     ctx.restore();
@@ -444,51 +452,35 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
     }
   }
 
-  function close(): void {
-    if (!wanted || !context || pace("move").duration === 0) return;
-    unread = true;
-    setMoving(canvas, true);
-    const page = pageOf(wanted);
-    fit(movingWidth(), page.height);
-    const [picture, ctx] = canvasFor(page, canvas.width);
-    drawBlankSheet(ctx, wanted);
-    sheet = { picture, page };
-    tracks = new Map();
-    course = { from: CLOSED, cues: [], begin: now() };
-    draw(now());
+  /** Made once for every letter and size. What it takes is made while nobody waits for it, one thing at a time. */
+  function unfoldingOf(options: Options): Unfolding {
+    const width = movingWidth();
+    if (unfolding?.options === options && unfolding.width === width) return unfolding;
+    const next = createUnfolding(options, width, pictures);
+    unfolding = next;
+    early ||= !ready;
+    whenIdle(function rehearse() {
+      if (ready && unfolding === next && next.prepare()) whenIdle(rehearse);
+    });
+    return next;
   }
 
-  /** The stamp letter is written and stamped before one's eyes; the others are ready when they come out. */
-  function open(): void {
-    if (!wanted || !unread) return;
-    const options = wanted;
-    const first = options.design === "stamps" ? writeFirstLetter(options, canvas.width) : undefined;
-    if (first) {
-      const items = byId(options.items);
-      for (const place of first.stamps) pictures.prepare(items.get(place.id)!, place, place.w * scale());
-      pictures.finish([first.sheet]);
-      sheet = { picture: first.sheet, page: pageOf(options) };
-      shown = { options, stamps: first.stamps };
-      early ||= !ready;
-      onPlaced?.(first.stamps);
-    } else {
-      comeWith(options);
-    }
-    // The clock starts when all this is done, while the envelope is still closed.
-    request = requestAnimationFrame(() => {
-      const begin = now();
-      paces = pacesNow();
-      words = first?.words.map((word) => ({ ...word, begin: begin + word.begin })) ?? [];
-      tracks = new Map(first?.tracks.map(([id, track]) => [id, { ...track, begin: begin + track.begin }]));
-      course = { from: CLOSED, cues: cues.openFirst(), begin };
-      frame();
-    });
+  /** Draws the letter as far as the scroll has unfolded it. */
+  function drawUnfolded(): void {
+    if (!context || !wanted || !unfolded || canvas.clientWidth === 0) return;
+    // The picture itself is no longer on the canvas.
+    shown = undefined;
+    const current = unfoldingOf(wanted);
+    const { width } = current;
+    const { height } = pageOf(wanted);
+    if (canvas.width !== width || canvas.height !== Math.round((width * height) / WIDTH)) fit(width, height);
+    current.draw(context, unfolded.done, unfolded.covered, lifted);
   }
 
   const view = new IntersectionObserver(
     (entries) => {
       inView = entries.at(-1)?.isIntersecting ?? false;
-      if (!inView || request || queued || unread) return;
+      if (!inView || request || queued || isFolded()) return;
       if (shown?.options !== wanted || canvas.clientWidth !== fitted) rest();
     },
     // A letter that is just about to come into view, like that on the sheet of a phone, is ready when it does.
@@ -496,9 +488,10 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
   );
   const size = new ResizeObserver(() => {
     // When another letter is about to be shown, the movement to that one fits the canvas to its new size.
-    if (canvas.clientWidth !== fitted && !unread && !queued) rest();
+    if (canvas.clientWidth !== fitted && !queued) rest();
   });
-  view.observe(canvas);
+  // Before anything is drawn, the canvas is lower than its place.
+  view.observe(canvas.parentElement ?? canvas);
   size.observe(canvas);
 
   // While another app is in front, a phone may throw away all that has been drawn, the pictures in memory too. Most
@@ -532,10 +525,17 @@ export function createStage(canvas: HTMLCanvasElement, { moves, onPlaced }: Stag
       freeze();
       send(cues.post());
     },
-    close,
-    open,
-    finish() {
-      if (unread) rest();
+    unfold(done, covered) {
+      const wasFolded = isFolded();
+      unfolded = { done: done < STILL ? done : 1, covered };
+      if (wasFolded || isFolded()) drawUnfolded();
+      // The picture itself takes longer to draw, so it waits until the page has stopped.
+      if (wasFolded && !isFolded()) void quiet().then(() => !isFolded() && !shown && request === 0 && !queued && rest());
+    },
+    lift(flap) {
+      lifted = flap;
+      setMoving(canvas, flap > 0 && isFolded());
+      if (isFolded()) drawUnfolded();
     },
     dispose() {
       view.disconnect();

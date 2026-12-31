@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PAGES } from "../../../src/art/letter.ts";
-import { CLOSED, endOf, OPEN, poseAt, type Course } from "../../../src/ui/letter/course.ts";
+import { endOf, OPEN, poseAt, type Course } from "../../../src/ui/letter/course.ts";
 import { bezier, turnOf } from "../../../src/ui/motion.ts";
 
 const steady = (duration: number) => ({ duration, ease: (share: number) => share });
@@ -26,7 +26,7 @@ describe("the course of an envelope", () => {
   it("ends when the last part has arrived", () => {
     expect(endOf(course)).toBe(1800);
     expect(poseAt(course, 1800)).toEqual({ flap: 0, out: 1, away: 0 });
-    expect(endOf({ from: CLOSED, cues: [], begin: 5 })).toBe(5);
+    expect(endOf({ from: OPEN, cues: [], begin: 5 })).toBe(5);
   });
 
   it("goes on from where it is when it is sent somewhere else", () => {

@@ -49,7 +49,7 @@ export function Picker({ wide }: PickerProps) {
   const tools = useRef<HTMLDivElement>(null);
   const tours = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  /** Where the page was before a search, to come back to. */
+  /** Where in the window the list began before a search, to come back to: a keyboard may change what lies above it. */
   const place = useRef(0);
   const arrival = useRef<Animation>(null);
   /** The line of a fold that was pressed last, and when, in ms. */
@@ -74,7 +74,8 @@ export function Picker({ wide }: PickerProps) {
     if (!top) return;
     const next = choose(shows, filters, patch);
     const willSpan = next.query.trim() !== "" || next.onlySelected;
-    if (willSpan && !spanning) place.current = window.scrollY;
+    const start = () => section.current?.getBoundingClientRect().top ?? 0;
+    if (willSpan && !spanning) place.current = start();
     const edge = tools.current?.getBoundingClientRect().bottom ?? 0;
     // The start of the new list belongs under the tool row, not somewhere above it. On phones it always goes there when
     // something was chosen in a field or typed: the fields stay in sight, and a keyboard may cover half of the window.
@@ -95,7 +96,7 @@ export function Picker({ wide }: PickerProps) {
       return;
     }
     if (spanning) {
-      window.scrollTo(0, place.current);
+      window.scrollBy(0, start() - place.current);
       return;
     }
     arrive(DOORS.indexOf(next.door) - DOORS.indexOf(filters.door));

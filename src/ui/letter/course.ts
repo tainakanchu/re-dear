@@ -12,8 +12,6 @@ export interface EnvelopePose {
 
 /** As in the finished picture. */
 export const OPEN: EnvelopePose = { flap: 1, out: 1, away: 0 };
-/** Before the letter is opened. */
-export const CLOSED: EnvelopePose = { flap: 0, out: 0, away: 1 };
 
 export interface Cue {
   part: keyof EnvelopePose;

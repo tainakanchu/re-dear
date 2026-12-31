@@ -27,10 +27,3 @@ export function post(): Cue[] {
     { part: "out", to: 1, at: again + 240, pace: pace("page") },
   ];
 }
-
-/** The page is opened: one may look at the closed envelope for a moment. */
-export const openFirst = (): Cue[] => [
-  { part: "flap", to: 1, at: 180, pace: pace("page") },
-  { part: "away", to: 0, at: 480, pace: pace("page") },
-  { part: "out", to: 1, at: 480, pace: pace("page") },
-];
